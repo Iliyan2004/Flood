@@ -29,10 +29,14 @@ WORLDCOVER_CLASSES = {
 # every WorldCover class are mapped to the nearest equivalent JRC land-use
 # category (documented per mapping below).
 DEPTH_DAMAGE_CURVES_ASIA = {
-    "Built-up":   {"depths": [0, 0.5, 1, 1.5, 2, 3, 4, 5, 6],
-                   "damage": [0, 0.30, 0.45, 0.55, 0.62, 0.72, 0.80, 0.86, 0.90]},  # residential
-    "Cropland":   {"depths": [0, 0.5, 1, 1.5, 2, 3],
-                   "damage": [0, 0.30, 0.55, 0.70, 0.80, 0.95]},                    # agriculture
+    # Built-up and Cropland: the published Huizinga et al. (2017) Asia residential / agriculture curves, exactly as
+    # tabulated in the JRC report and in CLIMADA (climada_petals ImpfRiverFlood.from_jrc_region_sector). Corrected Nov 2026:
+    # the earlier values here (0.30/0.45/0.55/0.62/0.72/0.80/0.86/0.90 and 0.30/0.55/0.70/0.80/0.95) were not the
+    # published ones -- residential damage was 8-17 % too low and crop damage up to 2.2x too high.
+    "Built-up":   {"depths": [0, 0.05, 0.5, 1, 1.5, 2, 3, 4, 5, 6],
+                   "damage": [0, 0, 0.327, 0.494, 0.617, 0.721, 0.870, 0.931, 0.984, 1.0]},  # residential, Asia
+    "Cropland":   {"depths": [0, 0.05, 0.5, 1, 1.5, 2, 3, 4, 5, 6],
+                   "damage": [0, 0, 0.135, 0.370, 0.524, 0.558, 0.660, 0.834, 0.988, 1.0]},  # agriculture, Asia
     "Tree cover": {"depths": [0, 0.5, 1, 1.5, 2, 3],
                    "damage": [0, 0.10, 0.20, 0.28, 0.35, 0.45]},                    # forest, low vulnerability
     "Grassland":  {"depths": [0, 0.5, 1, 1.5, 2, 3],

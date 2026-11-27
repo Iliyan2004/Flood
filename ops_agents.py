@@ -435,6 +435,11 @@ def assess_run(summary, log_text=""):
             add("fail", "mass_balance", f"mass-balance error is {rel*100:.0f}% of the water input", "Treat the result as unreliable; re-run with a smaller timestep.")
         elif rel > 0.05:
             add("warn", "mass_balance", f"mass-balance error is {rel*100:.1f}% of the water input", "Check for steep terrain or boundary issues.")
+    wbr = summary.get("water_balance_ratio")
+    if _num(wbr) and wbr > 1.25:
+        add("fail", "water_created", f"the solver stored {wbr:.1f}x the water put in (it created water)",
+            "Unreliable result. Usually extreme slopes with a concentrated inflow: release the inflow lower down the valley, "
+            "or use a coarser terrain grid.")
     pct = summary.get("flooded_pct_of_domain")
     if _num(pct) and pct > 95:
         add("warn", "whole_domain_flooded", f"{pct:.0f}% of the domain is flooded",

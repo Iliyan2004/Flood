@@ -16,7 +16,12 @@ VECTOR = os.path.join(SHARE, "4. Vector Data")
 _DEFAULTS = {
     # name: (default path, required?)  -- required=False means the app degrades
     # gracefully and visibly without it; required=True means runs are wrong/impossible.
-    "PAKISTAN_DEM": (os.path.join(SHARE, "3. Raster Data", "DEM_SRTM", "pakDEM", "Pak_srtm.tif"), True),
+    # National terrain: GEM 15 m bare-earth DTM (UTM 42N, Pakistan-wide), with the 30 m SRTM kept as the explicit fallback.
+    "PAKISTAN_DEM": (os.environ.get("PAKISTAN_DEM_PATH") or
+                     ("/home/aliyan/DGX-Shared/Wafa/gem15_staging/mosaic_pakistan/Pakistan_GEM15_dtm_15m_UTM42N.tif"
+                      if os.path.exists("/home/aliyan/DGX-Shared/Wafa/gem15_staging/mosaic_pakistan/Pakistan_GEM15_dtm_15m_UTM42N.tif")
+                      else os.path.join(SHARE, "3. Raster Data", "DEM_SRTM", "pakDEM", "Pak_srtm.tif")), True),
+    "PAKISTAN_DEM_SRTM30": (os.path.join(SHARE, "3. Raster Data", "DEM_SRTM", "pakDEM", "Pak_srtm.tif"), False),
     "HOSPITALS_SHP": (os.path.join(VECTOR, "Hospital", "Hospitals.shp"), False),
     "SCHOOLS_SHP": (os.path.join(VECTOR, "Schools", "Schools.shp"), False),
     "POWER_LINES_SHP": (os.path.join(VECTOR, "Electricity Transmission Line",

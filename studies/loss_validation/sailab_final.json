@@ -1,0 +1,293 @@
+{
+ "hazard": {
+  "wet_km2": 15986.46,
+  "infill_km2": 1754.81,
+  "mean_depth_m": 0.3387421667575836
+ },
+ "districts": {
+  "Badin": {
+   "buildings": 594029,
+   "buildings_wet": 10414,
+   "buildings_depth_gt_0p5": 966,
+   "loss_usd_new": 10053625.120567529,
+   "loss_usd_old": 10386884.869271506,
+   "pdma_houses_damaged": 111249,
+   "pdma_fully": 62124
+  },
+  "Central Karachi": {
+   "buildings": 0,
+   "buildings_wet": 0,
+   "buildings_depth_gt_0p5": 0,
+   "loss_usd_new": 0.0,
+   "loss_usd_old": 0.0,
+   "pdma_houses_damaged": null,
+   "pdma_fully": null
+  },
+  "Dadu": {
+   "buildings": 394002,
+   "buildings_wet": 84771,
+   "buildings_depth_gt_0p5": 12672,
+   "loss_usd_new": 106582925.2160491,
+   "loss_usd_old": 105403274.46598789,
+   "pdma_houses_damaged": 168009,
+   "pdma_fully": 133295
+  },
+  "East Karachi": {
+   "buildings": 0,
+   "buildings_wet": 0,
+   "buildings_depth_gt_0p5": 0,
+   "loss_usd_new": 0.0,
+   "loss_usd_old": 0.0,
+   "pdma_houses_damaged": null,
+   "pdma_fully": null
+  },
+  "Ghotki": {
+   "buildings": 549666,
+   "buildings_wet": 7455,
+   "buildings_depth_gt_0p5": 1045,
+   "loss_usd_new": 10639127.104223428,
+   "loss_usd_old": 10600464.663464371,
+   "pdma_houses_damaged": 84820,
+   "pdma_fully": 52152
+  },
+  "Hyderabad": {
+   "buildings": 466478,
+   "buildings_wet": 7935,
+   "buildings_depth_gt_0p5": 2960,
+   "loss_usd_new": 21407386.505204514,
+   "loss_usd_old": 20233765.18729452,
+   "pdma_houses_damaged": 20188,
+   "pdma_fully": 9069
+  },
+  "Jacobabad": {
+   "buildings": 244133,
+   "buildings_wet": 35843,
+   "buildings_depth_gt_0p5": 3707,
+   "loss_usd_new": 37192165.594266646,
+   "loss_usd_old": 37868254.93276555,
+   "pdma_houses_damaged": 113857,
+   "pdma_fully": 89784
+  },
+  "Jamshoro": {
+   "buildings": 359392,
+   "buildings_wet": 37745,
+   "buildings_depth_gt_0p5": 6723,
+   "loss_usd_new": 55160859.5426501,
+   "loss_usd_old": 54124995.91938683,
+   "pdma_houses_damaged": 61750,
+   "pdma_fully": 43290
+  },
+  "Kashmore": {
+   "buildings": 276448,
+   "buildings_wet": 11436,
+   "buildings_depth_gt_0p5": 1123,
+   "loss_usd_new": 11487266.411009122,
+   "loss_usd_old": 11911287.76165529,
+   "pdma_houses_damaged": 76567,
+   "pdma_fully": 44540
+  },
+  "Keamari": {
+   "buildings": 0,
+   "buildings_wet": 0,
+   "buildings_depth_gt_0p5": 0,
+   "loss_usd_new": 0.0,
+   "loss_usd_old": 0.0,
+   "pdma_houses_damaged": null,
+   "pdma_fully": null
+  },
+  "Khairpur": {
+   "buildings": 845898,
+   "buildings_wet": 41721,
+   "buildings_depth_gt_0p5": 7326,
+   "loss_usd_new": 66449879.457887225,
+   "loss_usd_old": 65220619.06058608,
+   "pdma_houses_damaged": 279166,
+   "pdma_fully": 224346
+  },
+  "Korangi": {
+   "buildings": 0,
+   "buildings_wet": 0,
+   "buildings_depth_gt_0p5": 0,
+   "loss_usd_new": 0.0,
+   "loss_usd_old": 0.0,
+   "pdma_houses_damaged": null,
+   "pdma_fully": null
+  },
+  "Larkana": {
+   "buildings": 384458,
+   "buildings_wet": 41504,
+   "buildings_depth_gt_0p5": 4623,
+   "loss_usd_new": 51751842.436340354,
+   "loss_usd_old": 53559648.09478199,
+   "pdma_houses_damaged": 132618,
+   "pdma_fully": 102163
+  },
+  "Malir": {
+   "buildings": 4845,
+   "buildings_wet": 0,
+   "buildings_depth_gt_0p5": 0,
+   "loss_usd_new": 0.0,
+   "loss_usd_old": 0.0,
+   "pdma_houses_damaged": null,
+   "pdma_fully": null
+  },
+  "Matiari": {
+   "buildings": 231419,
+   "buildings_wet": 7609,
+   "buildings_depth_gt_0p5": 1600,
+   "loss_usd_new": 13519596.94448824,
+   "loss_usd_old": 13054453.00608537,
+   "pdma_houses_damaged": 46705,
+   "pdma_fully": 26662
+  },
+  "Mirpur Khas": {
+   "buildings": 500534,
+   "buildings_wet": 12855,
+   "buildings_depth_gt_0p5": 2124,
+   "loss_usd_new": 19236265.353042245,
+   "loss_usd_old": 19196686.401106127,
+   "pdma_houses_damaged": 86459,
+   "pdma_fully": 49943
+  },
+  "Naushahro Feroze": {
+   "buildings": 513360,
+   "buildings_wet": 33440,
+   "buildings_depth_gt_0p5": 6074,
+   "loss_usd_new": 54718227.629176244,
+   "loss_usd_old": 53699466.99662311,
+   "pdma_houses_damaged": 148798,
+   "pdma_fully": 105110
+  },
+  "Qambar Shahdadkot": {
+   "buildings": 361044,
+   "buildings_wet": 86961,
+   "buildings_depth_gt_0p5": 11038,
+   "loss_usd_new": 115638788.20822611,
+   "loss_usd_old": 116067624.76453058,
+   "pdma_houses_damaged": 147610,
+   "pdma_fully": 118132
+  },
+  "Sanghar": {
+   "buildings": 791097,
+   "buildings_wet": 16497,
+   "buildings_depth_gt_0p5": 3510,
+   "loss_usd_new": 27437958.781129096,
+   "loss_usd_old": 26776339.96837351,
+   "pdma_houses_damaged": 105907,
+   "pdma_fully": 66464
+  },
+  "Shaheed Benazir Abad": {
+   "buildings": 519723,
+   "buildings_wet": 30940,
+   "buildings_depth_gt_0p5": 5650,
+   "loss_usd_new": 56675146.1509714,
+   "loss_usd_old": 55267657.34213999,
+   "pdma_houses_damaged": 114379,
+   "pdma_fully": 72791
+  },
+  "Shikarpur": {
+   "buildings": 295037,
+   "buildings_wet": 37222,
+   "buildings_depth_gt_0p5": 4388,
+   "loss_usd_new": 46654871.96902866,
+   "loss_usd_old": 47564960.009400666,
+   "pdma_houses_damaged": 91259,
+   "pdma_fully": 72212
+  },
+  "South Karachi": {
+   "buildings": 0,
+   "buildings_wet": 0,
+   "buildings_depth_gt_0p5": 0,
+   "loss_usd_new": 0.0,
+   "loss_usd_old": 0.0,
+   "pdma_houses_damaged": null,
+   "pdma_fully": null
+  },
+  "Sujawal": {
+   "buildings": 230678,
+   "buildings_wet": 6339,
+   "buildings_depth_gt_0p5": 910,
+   "loss_usd_new": 5751076.261719815,
+   "loss_usd_old": 5772814.3277510945,
+   "pdma_houses_damaged": 52699,
+   "pdma_fully": 25531
+  },
+  "Sukkur": {
+   "buildings": 445041,
+   "buildings_wet": 19061,
+   "buildings_depth_gt_0p5": 4074,
+   "loss_usd_new": 30852370.85702772,
+   "loss_usd_old": 30433257.111548796,
+   "pdma_houses_damaged": 84292,
+   "pdma_fully": 51334
+  },
+  "Tando Allahyar": {
+   "buildings": 269736,
+   "buildings_wet": 2985,
+   "buildings_depth_gt_0p5": 1032,
+   "loss_usd_new": 8291899.8764237305,
+   "loss_usd_old": 7698319.678549806,
+   "pdma_houses_damaged": 30152,
+   "pdma_fully": 20597
+  },
+  "Tando Muhammad Khan": {
+   "buildings": 204431,
+   "buildings_wet": 970,
+   "buildings_depth_gt_0p5": 66,
+   "loss_usd_new": 734676.9359391842,
+   "loss_usd_old": 791759.7487209616,
+   "pdma_houses_damaged": 28429,
+   "pdma_fully": 18801
+  },
+  "Tharparkar": {
+   "buildings": 889361,
+   "buildings_wet": 177,
+   "buildings_depth_gt_0p5": 60,
+   "loss_usd_new": 430232.780204028,
+   "loss_usd_old": 411402.10699281696,
+   "pdma_houses_damaged": 8842,
+   "pdma_fully": 5056
+  },
+  "Thatta": {
+   "buildings": 397992,
+   "buildings_wet": 9711,
+   "buildings_depth_gt_0p5": 2238,
+   "loss_usd_new": 12531518.910264602,
+   "loss_usd_old": 12076206.641470246,
+   "pdma_houses_damaged": 24768,
+   "pdma_fully": 11684
+  },
+  "Umer Kot": {
+   "buildings": 453454,
+   "buildings_wet": 3616,
+   "buildings_depth_gt_0p5": 1015,
+   "loss_usd_new": 5399928.557807634,
+   "loss_usd_old": 5101327.265049665,
+   "pdma_houses_damaged": 68608,
+   "pdma_fully": 31797
+  },
+  "West Karachi": {
+   "buildings": 0,
+   "buildings_wet": 0,
+   "buildings_depth_gt_0p5": 0,
+   "loss_usd_new": 0.0,
+   "loss_usd_old": 0.0,
+   "pdma_houses_damaged": null,
+   "pdma_fully": null
+  }
+ },
+ "district_agreement": {
+  "n": 23,
+  "spearman_wet_vs_damaged": 0.8112648221343874,
+  "pearson_wet_vs_damaged": 0.6723431079480574,
+  "spearman_wet_vs_fully": 0.8488142292490118,
+  "sum_buildings_wet": 547207,
+  "sum_pdma_damaged": 2087131,
+  "sum_pdma_fully": 1436877
+ },
+ "totals": {
+  "buildings_wet": 547207,
+  "loss_usd2010_new": 768597636.6036468,
+  "loss_usd2010_old": 763221470.3235366
+ }
+}

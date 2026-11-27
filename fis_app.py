@@ -82,6 +82,8 @@ import calibration_utils
 import rainfall_csv_utils
 import numpy as np
 import rasterio
+import rasterio.features
+import rasterio.transform
 from pyproj import Transformer
 from shapely.geometry import shape as shapely_shape, Point as ShapelyPoint, Polygon as ShapelyPolygon, mapping
 import shapely
@@ -130,6 +132,7 @@ os.makedirs(AREA3D_BUILDINGS_CACHE, exist_ok=True)
 # something that was investigated on its own -- see CLAUDE.md.
 import data_paths
 PAKISTAN_DEM = data_paths.get("PAKISTAN_DEM")
+PAKISTAN_DEM_LABEL = ("Pakistan-wide GEM 15 m DTM" if "gem15" in PAKISTAN_DEM else "Pakistan-wide SRTM 30 m")
 # Real WGS84 bounding box of PAKISTAN_DEM (computed once via rasterio transform_bounds against its real EPSG:32642 extent).
 # SAILAB covers Pakistan only: there is no online or global terrain source (the Copernicus fallback was removed, Nov 2026).
 PAKISTAN_SRTM_BOUNDS_WGS84 = (59.695013, 23.468104, 80.812387, 37.542288)
@@ -305,7 +308,7 @@ MODEL_TAGLINE = "From rainfall to risk, modeled."
 # (a new always-on terrain/physics conditioning, a bug fix in the model...), so
 # cached results from before the change are not served as if still valid.
 # History: 1 = permanent dam/reservoir DEM conditioning added (Oct 2026).
-PIPELINE_VERSION = 1
+PIPELINE_VERSION = 2  # 2: DEM voids inside the area filled (GEM15 NaN holes), Huizinga curves corrected
 
 
 def pipeline_signature():
@@ -337,10 +340,10 @@ def current_dem_source(geom_wgs84=None, custom_dem_id=None):
         bbox = shapely_shape(geom_wgs84).bounds  # (minx, miny, maxx, maxy)
         if not (os.path.exists(PAKISTAN_DEM) and in_pakistan_srtm_coverage(bbox, PAKISTAN_SRTM_BOUNDS_WGS84)):
             raise ValueError("No terrain data is available for this area: SAILAB covers Pakistan only.")
-        return PAKISTAN_DEM, "Pakistan-wide SRTM"
+        return PAKISTAN_DEM, PAKISTAN_DEM_LABEL
     if os.path.exists(PAKISTAN_DEM):
-        return PAKISTAN_DEM, "Pakistan-wide SRTM"
-    raise FileNotFoundError(f"The Pakistan SRTM DEM was not found at {PAKISTAN_DEM} -- update the path in data_paths.py if the data has moved.")
+        return PAKISTAN_DEM, PAKISTAN_DEM_LABEL
+    raise FileNotFoundError(f"The Pakistan DEM was not found at {PAKISTAN_DEM} -- update the path in data_paths.py if the data has moved.")
 
 
 PAGE = f"""<!doctype html>
@@ -923,9 +926,12 @@ body.view-hidden #viewShowBtn {{ display:block; }}
                     <div id="glofPmdResult"></div>
                     <select id="glofPmdPicker" style="display:none;margin-top:6px;"></select>
                   </div>
+                  <div style="margin:6px 0;"><button class="secondary" onclick="startPlaceGlofLake()" title="Click the lake on the map; the outburst is released there">Place lake / release point on map</button> <span id="glofLakePointNote" class="note"></span></div>
                   <button class="secondary" id="glofBtn" disabled onclick="applyGlofScenario()">Apply discharge</button>
                   <div id="glofBox"></div>
                   <hr style="margin:10px 0;border-color:#2a3a3e;">
+                  <button class="secondary" id="glofPrecondBtn" onclick="glofPreconditions()" title="Ranks this melt season's warmth and snow loss at the area against 2000-present (ERA5-Land); based on the 2025 Talidas GLOF">Melt-season warning check</button>
+                  <div id="glofPrecondBox"></div>
                                     <button class="secondary" id="glofEventsBtn" disabled onclick="showGlofHistoricalEvents()">Past outbursts nearby</button>
                   <div id="glofEventsBox"></div>
                 </div>
@@ -1155,6 +1161,18 @@ body.view-hidden #viewShowBtn {{ display:block; }}
           </div>
           <button class="secondary" onclick="compareRuns()">Compare &rarr;</button>
           <div id="compareRunsBox"></div>
+        </div>
+
+        <div class="panel-section" data-pane="impact" data-modes="physics glof">
+          <h3>Past floods here</h3>
+          <button class="secondary" onclick="loadFloodHistory()">Show past floods</button>
+          <button class="secondary" onclick="loadWaterQuality()" title="Sentinel-2 chlorophyll and turbidity indices for lakes, reservoirs and rivers in this area (last 90 days)">Water quality</button>
+          <div id="wqBox"></div>
+          <button class="secondary" onclick="loadGroundwater()" title="GRACE satellite water storage and groundwater trend for this region (2002-now)">Groundwater trend</button>
+          <div id="gwBox"></div>
+          <button class="secondary" onclick="loadNationalSusceptibility()" title="30 m national flood susceptibility map (Waleed & Sajjad 2025, LightGBM)">National susceptibility map</button>
+          <div id="fsmBox"></div>
+          <div id="historyBox"></div>
         </div>
 
         <div class="panel-section" data-pane="impact" data-modes="physics glof">
@@ -3041,7 +3059,8 @@ function renderBoundaryList() {{
   if (!boundaryItems.length) {{ el.innerHTML = '<p class="note">No inflows or outflows added.</p>'; return; }}
   el.innerHTML = boundaryItems.map(b => {{
     const isInflow = b.type === 'inflow';
-    const siteInfo = b.lon != null
+    const siteInfo = b.edge === 'P' ? `released at the lake (${{b.lat.toFixed(3)}}°N, ${{b.lon.toFixed(3)}}°E), breach hydrograph`
+      : b.lon != null
       ? `real crossing (${{b.lat.toFixed(3)}}°N, ${{b.lon.toFixed(3)}}°E) → ${{b.edge}} edge`
       : `manual, ${{b.edge}} edge`;
     return `<div style="border:1px solid var(--line);border-radius:6px;padding:8px;margin-top:6px;">
@@ -3190,6 +3209,49 @@ function downloadResultPdf(url, payload) {{
 }}
 function downloadGlofPdf() {{ downloadResultPdf('/report/glof.pdf', {{result: lastGlofResult, label: lastGlofLabel}}); }}
 
+function glofPreconditions() {{
+  const box = document.getElementById('glofPrecondBox');
+  if (!currentGeoJSON) {{ box.innerHTML = '<p class="note">Draw an area around the lake first.</p>'; return; }}
+  box.innerHTML = '<p class="note">Comparing this melt season with 2000-present...</p>';
+  fetch('/glof/preconditions', {{method:'POST', headers:{{'Content-Type':'application/json'}}, body: JSON.stringify({{geometry: currentGeoJSON}})}})
+    .then(r => r.json()).then(d => {{
+      if (d.error) {{ box.innerHTML = '<p class="note">' + d.error + '</p>'; return; }}
+      if (!d.level) {{ box.innerHTML = '<p class="note">' + (d.note || d.status) + '</p>'; return; }}
+      const col = d.level === 'elevated' ? '#e0533d' : (d.level === 'watch' ? '#e0a83d' : '#4caf50');
+      box.innerHTML = '<p><b style="color:' + col + ';">' + d.level.toUpperCase() + '</b> (as of ' + d.as_of + ', ' + Math.round(d.lake_elevation_m || 0) + ' m)</p>' +
+        '<table class="kv"><tr><td>Warmth since 1 April</td><td>' + d.pdd_since_1_april + ' degree-days, warmer than ' + Math.round(d.pdd_percentile) + '% of ' + d.years_compared + ' years</td></tr>' +
+        '<tr><td>Snow depth</td><td>' + (d.snow_signal_usable ? (d.snow_depth_m + ' m, lower than ' + Math.round(100 - d.snow_depth_percentile) + '% of years') : 'not usable here (glacier cell keeps snow all year)') + '</td></tr></table>' +
+        '<p class="note">' + d.basis + ' ' + d.caution + '</p>';
+    }}).catch(e => {{ box.innerHTML = '<p class="note">Failed: ' + e + '</p>'; }});
+}}
+
+let glofLakePoint = null, glofPickingLake = false, glofLakeMarker = null;
+function startPlaceGlofLake() {{
+  glofPickingLake = true;
+  document.getElementById('glofLakePointNote').textContent = 'Click the lake on the map...';
+  map.getCanvas().style.cursor = 'crosshair';
+}}
+map.on('click', e => {{
+  if (!glofPickingLake) return;
+  glofPickingLake = false; map.getCanvas().style.cursor = '';
+  glofLakePoint = {{lon: e.lngLat.lng, lat: e.lngLat.lat}};
+  if (glofLakeMarker) glofLakeMarker.remove();
+  glofLakeMarker = new mapboxgl.Marker({{color: '#3da0e0'}}).setLngLat([glofLakePoint.lon, glofLakePoint.lat]).addTo(map);
+  document.getElementById('glofLakePointNote').textContent = 'Lake at ' + glofLakePoint.lat.toFixed(4) + '°N, ' + glofLakePoint.lon.toFixed(4) + '°E';
+}});
+function pointInGeom(lon, lat, g) {{
+  if (!g) return false;
+  const polys = g.type === 'Polygon' ? [g.coordinates] : (g.type === 'MultiPolygon' ? g.coordinates : []);
+  const inRing = r => {{ let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) {{
+    const [xi, yi] = r[i], [xj, yj] = r[j];
+    if (((yi > lat) !== (yj > lat)) && (lon < (xj - xi) * (lat - yi) / (yj - yi) + xi)) c = !c; }} return c; }};
+  return polys.some(p => inRing(p[0]) && !p.slice(1).some(inRing));
+}}
+function simulateOutburst() {{
+  if (typeof showTier === 'function') {{ try {{ showTier(3); }} catch (e) {{}} }}
+  runModel();
+}}
+
 function applyGlofScenario() {{
   const src = document.getElementById('glofSource').value;
   const box = document.getElementById('glofBox');
@@ -3236,16 +3298,44 @@ function applyGlofScenario() {{
         siteNote += '<button class="secondary" onclick="findBasinNearGlofSite(' + siteLon + ',' + siteLat + ')">Find real basin near this site &rarr;</button><div id="glofBasinBox"></div>';
       }}
       lastGlofResult = d; lastGlofLabel = (src === 'hydrolakes' ? document.getElementById('glofHydrolakesPicker').selectedOptions[0].text : (src === 'pmd' ? document.getElementById('glofPmdPicker').selectedOptions[0].text : document.getElementById('glofSource').selectedOptions[0].text));
+      // release point: a point placed on the map wins; else a documented valley-floor point (curated presets, e.g.
+      // Shishper -> Hassanabad), where the solver is stable; else the lake itself (SAILAB then finds the basin's spill point)
+      const lake = glofLakePoint || (d.downstream_lat != null && pointInGeom(d.downstream_lon, d.downstream_lat, currentGeoJSON)
+        ? {{lon: d.downstream_lon, lat: d.downstream_lat}} : (d.lake_lat != null ? {{lon: d.lake_lon, lat: d.lake_lat}} : null));
+      const lakeInside = lake && pointInGeom(lake.lon, lake.lat, currentGeoJSON);
+      boundaryItems = boundaryItems.filter(b => b.source !== 'glof');
+      const gname = 'GLOF: ' + lastGlofLabel;
+      const afterPush = (hy) => {{
+        renderBoundaryList();
+        const hyNote = hy ? '<p class="note">Released at the lake as a breach hydrograph: peak after ' + hy.time_to_peak_hr.toFixed(2) + ' h (' + hy.rise_basis + '), lake empty after ' + hy.duration_hr.toFixed(1) + ' h; volume conserved (' + Math.round(hy.volume_check_m3).toLocaleString() + ' m&sup3;).</p>' +
+          '<button class="primary" style="margin-top:6px;" onclick="simulateOutburst()">Simulate outburst flood</button>'
+          : '<p class="note">' + (lake ? 'The lake is outside the drawn area: draw the area so it contains the lake to release the water there, ' : 'Place the lake on the map to release the water at the lake, ') + 'or site the inflow on an edge below.</p>';
+        box.innerHTML = '<div class="stat-row"><span>Peak discharge</span><span>' + d.peak_discharge_m3s + ' m&sup3;/s</span></div>' +
+          '<div class="stat-row"><span>Volume used</span><span>' + Math.round(d.volume_m3).toLocaleString() + ' m&sup3;</span></div>' +
+          renderGlofBand(d.empirical_band) + hyNote + siteNote +
+          '<button class="secondary" onclick="useGlofDischargeInTier2(' + d.peak_discharge_m3s + ')">Preview instant extent</button>' +
+          '<button class="secondary" style="margin-top:6px;" onclick="downloadGlofPdf()">Export PDF summary</button>';
+      }};
+      if (lakeInside) {{
+        fetch('/glof/outburst-hydrograph', {{method:'POST', headers:{{'Content-Type':'application/json'}},
+          body: JSON.stringify({{volume_m3: d.volume_m3, peak_m3s: d.peak_discharge_m3s, breach_height_m: body.breach_height_m || null}})}})
+          .then(r => r.json()).then(hy => {{
+            if (hy.error) {{ box.innerHTML = '<p class="note">' + hy.error + '</p>'; return; }}
+            boundaryItems.push({{id: boundaryIdSeq++, type: 'inflow', edge: 'P', lon: lake.lon, lat: lake.lat, pos_pct: null, width_m: 30,
+              peak_m3s: d.peak_discharge_m3s, duration_hr: hy.duration_hr, rise_frac: null, series: {{times_hr: hy.times_hr, q_m3s: hy.q_m3s}},
+              name: gname, source: 'glof', included: true, note: 'released at the lake'}});
+            afterPush(hy);
+          }});
+        return;
+      }}
       boundaryItems.push({{
         id: boundaryIdSeq++, type: 'inflow', edge: 'N', lon: null, lat: null, pos_pct: 50,
         width_m: 30, peak_m3s: d.peak_discharge_m3s, duration_hr: d.suggested_duration_hr,
-        rise_frac: d.suggested_rise_frac, name: 'GLOF: ' + (src === 'hydrolakes'
-          ? document.getElementById('glofHydrolakesPicker').selectedOptions[0].text
-          : (src === 'pmd' ? document.getElementById('glofPmdPicker').selectedOptions[0].text
-          : document.getElementById('glofSource').selectedOptions[0].text)),
+        rise_frac: d.suggested_rise_frac, name: gname,
         source: 'glof', included: true, note: 'edit edge/position below to site it, or use "Detect all rivers automatically"',
       }});
-      renderBoundaryList();
+      afterPush(null);
+      return;
       box.innerHTML =
         '<div class="stat-row"><span>Peak discharge</span><span>' + d.peak_discharge_m3s + ' m&sup3;/s</span></div>' +
         '<div class="stat-row"><span>Volume used</span><span>' + Math.round(d.volume_m3).toLocaleString() + ' m&sup3;</span></div>' +
@@ -4151,6 +4241,112 @@ function applyCalibration(scale, infil) {{
     '<p class="note">Set: roughness multiplier ' + scale + ' and infiltration ' + infil + ' mm/hr. They apply to the next run you start.</p>');
 }}
 
+function loadPeople() {{
+  const row = document.getElementById('peopleRow');
+  if (!row || !currentRunId) return;
+  fetch('/runs/' + currentRunId + '/people').then(r => r.json()).then(d => {{
+    if (d.error || !d.people_exposed) return;
+    const p = d.people_exposed;
+    row.innerHTML = '<div class="stat-row"><span>People in flooded area</span><span>' + p.population_exposed.toLocaleString() + ' of ' + p.population_total.toLocaleString() + '</span></div>' +
+      (d.permanent_water ? '<div class="stat-row"><span>Flooded, excluding normal water</span><span>' + d.permanent_water.flooded_km2_excl_permanent_water.toFixed(3) + ' km²</span></div>' : '');
+  }}).catch(() => {{}});
+}}
+
+function compareGfm() {{
+  const box = document.getElementById('gfmBox');
+  const s = document.getElementById('gfmStart').value, e = document.getElementById('gfmEnd').value;
+  if (!currentRunId || !s || !e) {{ box.innerHTML = '<p class="note">Pick a start and end date.</p>'; return; }}
+  box.innerHTML = '<p class="note">Fetching Sentinel-1 flood maps...</p>';
+  fetch('/runs/' + currentRunId + '/observed-gfm', {{method:'POST', headers:{{'Content-Type':'application/json'}}, body: JSON.stringify({{start:s, end:e}})}})
+    .then(r => r.json()).then(d => {{
+      if (d.error) {{ box.innerHTML = '<p class="note">' + d.error + '</p>'; return; }}
+      const f = v => (v === null || v === undefined) ? 'n/a' : v;
+      box.innerHTML = '<table class="kv"><tr><td>CSI (1 = perfect)</td><td>' + f(d.CSI) + '</td></tr><tr><td>POD</td><td>' + f(d.POD) + '</td></tr><tr><td>FAR</td><td>' + f(d.FAR) + '</td></tr>' +
+        '<tr><td>Modelled / observed wet area</td><td>' + d.model_wet_km2 + ' / ' + d.observed_wet_km2 + ' km&sup2;</td></tr>' +
+        '<tr><td>Sentinel-1 scenes used</td><td>' + d.gfm.n_scenes + '</td></tr><tr><td>Area the radar could judge</td><td>' + Math.round(100 * d.scored_fraction_of_area) + '%</td></tr></table>' +
+        '<p class="note">Observed: Copernicus GFM maximum flood extent in the dates; normal water, radar-blind areas and unobserved cells are not scored.' + (d.warning ? ' <b>' + d.warning + '</b>' : '') + '</p>';
+    }}).catch(err => {{ box.innerHTML = '<p class="note">Failed: ' + err + '</p>'; }});
+}}
+
+function loadWaterQuality() {{
+  const box = document.getElementById('wqBox');
+  if (!currentGeoJSON) {{ box.innerHTML = '<p class="note">Draw or choose an area first.</p>'; return; }}
+  box.innerHTML = '<p class="note">Reading Sentinel-2 scenes (about 30-60 s)...</p>';
+  fetch('/area/water-quality', {{method:'POST', headers:{{'Content-Type':'application/json'}}, body: JSON.stringify({{geometry: currentGeoJSON}})}})
+    .then(r => r.json()).then(d => {{
+      if (d.error) {{ box.innerHTML = '<p class="note">' + d.error + '</p>'; return; }}
+      if (d.overlay_png_b64) {{
+        const url = 'data:image/png;base64,' + d.overlay_png_b64;
+        if (map.getSource('wq')) map.getSource('wq').updateImage({{url, coordinates: d.corners_wgs84}});
+        else {{ map.addSource('wq', {{type: 'image', url, coordinates: d.corners_wgs84}}); map.addLayer({{id: 'wq', type: 'raster', source: 'wq'}}); }}
+      }}
+      const rows = d.scenes.filter(s => s.ndci_median != null);
+      box.innerHTML = '<table class="kv"><tr><td><b>Date</b></td><td><b>Chlorophyll index (indicative chl-a)</b></td><td><b>Turbidity index</b></td></tr>' +
+        rows.map(s => '<tr><td>' + s.date + '</td><td>' + s.ndci_median + ' (~' + s.chla_indicative_ugL + ' &micro;g/L)</td><td>' + s.ndti_median + '</td></tr>').join('') + '</table>' +
+        '<p class="note">Map: chlorophyll index on ' + (d.map_date || '') + ' (blue = clear, green = more algae). Water area ' + d.water_km2 + ' km&sup2;. ' + d.method + '. ' + d.caution + '</p>';
+    }}).catch(e => {{ box.innerHTML = '<p class="note">Failed: ' + e + '</p>'; }});
+}}
+
+function loadGroundwater() {{
+  const box = document.getElementById('gwBox');
+  if (!currentGeoJSON) {{ box.innerHTML = '<p class="note">Draw or choose an area first.</p>'; return; }}
+  box.innerHTML = '<p class="note">Reading GRACE satellite gravity data...</p>';
+  fetch('/area/groundwater', {{method:'POST', headers:{{'Content-Type':'application/json'}}, body: JSON.stringify({{geometry: currentGeoJSON}})}})
+    .then(r => r.json()).then(d => {{
+      if (d.error) {{ box.innerHTML = '<p class="note">' + d.error + '</p>'; return; }}
+      const pts = d.series.filter(p => p.gws_cm != null);
+      let svg = '';
+      if (pts.length > 10) {{
+        const W = 300, H = 90, ys = pts.map(p => p.gws_cm), lo = Math.min(...ys), hi = Math.max(...ys);
+        const xy = pts.map((p, i) => (i / (pts.length - 1) * W).toFixed(1) + ',' + (H - (p.gws_cm - lo) / (hi - lo || 1) * H).toFixed(1)).join(' ');
+        svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:90px;background:rgba(0,0,0,.15);border-radius:4px;"><polyline fill="none" stroke="#3da0e0" stroke-width="1.5" points="' + xy + '"/></svg>' +
+          '<p class="note" style="margin:2px 0;">Groundwater anomaly, ' + d.period[0].slice(0, 4) + '-' + d.period[1].slice(0, 4) + ' (' + lo.toFixed(0) + ' to ' + hi.toFixed(0) + ' cm)</p>';
+      }}
+      box.innerHTML = svg + '<table class="kv"><tr><td>Groundwater trend</td><td>' + (d.gws_trend_cm_per_yr != null ? d.gws_trend_cm_per_yr + ' cm/yr' : 'n/a') + '</td></tr>' +
+        '<tr><td>Total water storage trend</td><td>' + d.tws_trend_cm_per_yr + ' cm/yr</td></tr>' +
+        (d.tws_trend_before_2015 != null ? '<tr><td>Storage trend before / since 2015</td><td>' + d.tws_trend_before_2015 + ' / ' + d.tws_trend_from_2015 + ' cm/yr</td></tr>' : '') + '</table>' +
+        '<p class="note">' + d.source + '. ' + d.caution + '</p>';
+    }}).catch(e => {{ box.innerHTML = '<p class="note">Failed: ' + e + '</p>'; }});
+}}
+
+function hideFsm() {{ if (map.getLayer('fsm-pk')) {{ map.removeLayer('fsm-pk'); map.removeSource('fsm-pk'); }} }}
+function loadNationalSusceptibility() {{
+  const box = document.getElementById('fsmBox');
+  if (!currentGeoJSON) {{ box.innerHTML = '<p class="note">Draw or choose an area first.</p>'; return; }}
+  box.innerHTML = '<p class="note">Reading the national susceptibility map...</p>';
+  fetch('/area/susceptibility-national', {{method:'POST', headers:{{'Content-Type':'application/json'}}, body: JSON.stringify({{geometry: currentGeoJSON}})}})
+    .then(r => r.json()).then(d => {{
+      if (d.error) {{ box.innerHTML = '<p class="note">' + d.error + '</p>'; return; }}
+      const b = d.bounds_wgs84, coords = [[b[0], b[3]], [b[2], b[3]], [b[2], b[1]], [b[0], b[1]]];
+      const url = 'data:image/png;base64,' + d.overlay_png_b64;
+      if (map.getSource('fsm-pk')) {{ map.getSource('fsm-pk').updateImage({{url, coordinates: coords}}); }}
+      else {{ map.addSource('fsm-pk', {{type: 'image', url, coordinates: coords}}); map.addLayer({{id: 'fsm-pk', type: 'raster', source: 'fsm-pk', paint: {{'raster-opacity': 0.75}}}}); }}
+      const cols = {{'very low':'#1a9641','low':'#a6d96a','moderate':'#ffffbf','high':'#fdae61','very high':'#d7191c'}};
+      box.innerHTML = '<table class="kv">' + Object.entries(d.classes).map(([k, v]) => '<tr><td><span style="display:inline-block;width:10px;height:10px;background:' + cols[k] + ';margin-right:6px;"></span>' + k + '</td><td>' + v.pct + '% (' + v.km2 + ' km&sup2;)</td></tr>').join('') + '</table>' +
+        '<p class="note">Susceptibility index, not depth or probability. ' + d.citation + ' <a href="#" onclick="hideFsm();return false;">Hide layer</a></p>';
+    }}).catch(e => {{ box.innerHTML = '<p class="note">Failed: ' + e + '</p>'; }});
+}}
+
+function loadFloodHistory() {{
+  const box = document.getElementById('historyBox');
+  if (!currentGeoJSON) {{ box.innerHTML = '<p class="note">Draw or choose an area first.</p>'; return; }}
+  box.innerHTML = '<p class="note">Looking up past floods (first look at an area takes up to a minute; later instant)...</p>';
+  fetch('/area/flood-history', {{method:'POST', headers:{{'Content-Type':'application/json'}}, body: JSON.stringify({{geometry: currentGeoJSON}})}})
+    .then(r => r.json()).then(d => {{
+      if (d.error) {{ box.innerHTML = '<p class="note">' + d.error + '</p>'; return; }}
+      let h = '';
+      if (d.gfm_yearly) {{
+        const mx = Math.max(0.001, ...d.gfm_yearly.map(r => r.flooded_km2 || 0));
+        h += '<p><b>Satellite-observed flooding, June-October</b></p><table class="kv">' + d.gfm_yearly.map(r => r.error ? '<tr><td>' + r.year + '</td><td>no data</td></tr>' :
+          '<tr><td>' + r.year + '</td><td><span style="display:inline-block;height:8px;background:var(--accent,#2bb3c0);width:' + Math.round(120 * (r.flooded_km2 || 0) / mx) + 'px;"></span> ' + r.flooded_km2.toFixed(2) + ' km&sup2; (' + r.n_scenes + ' scenes)</td></tr>').join('') + '</table>';
+      }}
+      h += '<p><b>Recorded flood events touching this area</b> (' + d.dfo_events.length + ')</p>';
+      h += d.dfo_events.length ? '<table class="kv">' + d.dfo_events.slice(0, 25).map(e => '<tr><td>' + e.began + '</td><td>' + (e.cause || '') + '; ' + (e.dead != null ? e.dead + ' dead' : '') + (e.displaced ? ', ' + Number(e.displaced).toLocaleString() + ' displaced' : '') + '</td></tr>').join('') + '</table>' : '<p class="note">None in the archive.</p>';
+      h += '<p class="note">' + (d.gfm_note || '') + ' ' + d.dfo_note + ' Event outlines are large regions, so an event touching the area does not mean this exact spot flooded.</p>';
+      box.innerHTML = h;
+    }}).catch(err => {{ box.innerHTML = '<p class="note">Failed: ' + err + '</p>'; }});
+}}
+
 function validateObserved() {{
   const box = document.getElementById('obsBox'), inp = document.getElementById('obsFile');
   if (!currentRunId || !inp.files.length) {{ box.innerHTML = '<p class="note">Choose an observed flood extent file first.</p>'; return; }}
@@ -4242,12 +4438,18 @@ function pollStatus() {{
         '<div class="stat-row"><span>Peak hazard</span><span>' + d.summary.peak_hazard_band + '</span></div>' +
         '<div class="stat-row"><span>Solver</span><span>' + (d.summary.solver_used || 'acc').toUpperCase() + '</span></div>' +
         '<div class="stat-row"><span>Time taken</span><span>' + d.elapsed.toFixed(1) + ' s</span></div>' +
+        (d.summary.permanent_water ? '<div class="stat-row" title="Flooded area minus normal river/lake water (JRC Global Surface Water)"><span>Flooded, excluding normal water</span><span>' + d.summary.permanent_water.flooded_km2_excl_permanent_water.toFixed(3) + ' km²</span></div>' : '') +
+        (d.summary.people_exposed ? '<div class="stat-row" title="WorldPop 2025 people in cells with peak depth over 0.15 m"><span>People in flooded area</span><span>' + d.summary.people_exposed.population_exposed.toLocaleString() + ' of ' + d.summary.people_exposed.population_total.toLocaleString() + '</span></div>' : '<div id="peopleRow"></div>') +
+        ((d.summary.crop_biomass_exposed && d.summary.crop_biomass_exposed.biomass_t_per_yr_in_flooded_cropland != null) ? '<div class="stat-row" title="FAO WaPOR annual biomass production in flooded cropland (upper bound on the standing crop)"><span>Crop biomass in flooded fields</span><span>' + Math.round(d.summary.crop_biomass_exposed.biomass_t_per_yr_in_flooded_cropland).toLocaleString() + ' t/yr</span></div>' : '') +
+        ((d.summary.fsm_pk_agreement && d.summary.fsm_pk_agreement.by_class) ? '<div class="stat-row" title="Share of the flooded cells in this run that the national susceptibility map (Waleed & Sajjad 2025) rates high or very high"><span>Flooded cells rated high/very high nationally</span><span>' + (d.summary.fsm_pk_agreement.by_class['high'].share_of_wet_pct + d.summary.fsm_pk_agreement.by_class['very high'].share_of_wet_pct).toFixed(0) + '%</span></div>' : '') +
+        (d.summary.water_balance_warning ? '<p class="note" style="color:#e0533d;font-weight:600;margin-top:6px;">Unreliable result: ' + d.summary.water_balance_warning + '</p>' : '') +
         '<div id="depthGuideRun"></div>' +
         '<div style="margin-top:14px; display:flex; gap:8px;">' +
         '<a class="btn primary" href="/runs/' + currentRunId + '/report.html" target="_blank">Full 2D report</a>' +
         '<a class="btn secondary" href="/runs/' + currentRunId + '/report.pdf">Export PDF</a>' +
         '<a class="btn secondary" href="/runs/' + currentRunId + '/susceptibility-map.png?download=1" title="Classified peak-depth map with legend, areas and key figures">Susceptibility map (PNG)</a></div>' +
         '<div style="margin-top:8px;"><input type="file" id="obsFile" accept=".tif,.tiff,.geojson,.json,.gpkg,.zip,.shp" style="max-width:100%;"> <button class="secondary" onclick="validateObserved()" title="Upload a mapped flood extent (polygons or GeoTIFF) to score this run against it">Compare with observed flood</button><div id="obsBox"></div></div>' +
+        '<div style="margin-top:8px;"><b>Compare with satellite (Copernicus GFM, Sentinel-1)</b><br><input type="date" id="gfmStart" style="width:auto;"> to <input type="date" id="gfmEnd" style="width:auto;"> <button class="secondary" onclick="compareGfm()" title="Fetches the observed flood extent from every Sentinel-1 pass in the dates and scores this run against it">Compare</button><div id="gfmBox"></div></div>' +
         '<div style="margin-top:8px;"><a class="btn secondary" href="/runs/' + currentRunId + '/runfile" title="Download this run\\'s inputs so it can be reloaded here or on another SAILAB">Save run file</a></div>' +
         '<div style="margin-top:8px;"><b>Calibrate roughness and infiltration</b><br><input type="file" id="calibFile" accept=".tif,.tiff,.geojson,.json,.gpkg,.zip,.shp" style="max-width:100%;"> ' +
         '<select id="calibBudget" style="width:auto;"><option value="12">Quick (12 runs)</option><option value="24" selected>Balanced (24 runs)</option><option value="40">Thorough (40 runs)</option></select> ' +
@@ -4262,7 +4464,7 @@ function pollStatus() {{
         (d.summary.storm_motion ? '<p class="note" style="margin-top:10px;">' + d.summary.storm_motion + '</p>' : '') +
         (d.summary.storm_motion_source ? '<p class="note" style="margin-top:4px;">' + d.summary.storm_motion_source + '</p>' : '');
       renderDepthGuide('depthGuideRun', d.summary.max_depth_m);
-      renderInfra(d.summary);
+      renderInfra(d.summary); loadPeople();
       renderDamage(d.summary);
       renderSediment(d.summary);
       document.getElementById('nbsBtn').disabled = false;
@@ -4487,6 +4689,47 @@ fetch('/dem-source').then(r => r.json()).then(d => {{
   document.getElementById('demSource').textContent = 'DEM: ' + d.label;
 }});
 
+// ---- the whole SimCity plan on SAILAB's map: every system as its own layer (buildings in 3D) ----
+const SIMCITY_COLORS = ['match', ['get', 'sys'],
+  'bldg', '#cbd5e1', 'markaz', '#1fbad6', 'amenity', '#a78bfa', 'road', '#9ca3af', 'plot', '#475569', 'green', '#16a34a',
+  'parking', '#71717a', 'water', '#38bdf8', 'sewer', '#b45309', 'drain', '#22d3ee', 'manhole', '#0891b2', 'power', '#facc15',
+  'transformer', '#ca8a04', 'gas', '#fb923c', 'light', '#fef08a', 'smart', '#f472b6', 'signal', '#f43f5e', 'grade', '#9ca3af',
+  'telecom', '#e11d48', 'furniture', '#f59e0b', 'dport', '#84cc16', 'dpath', '#38bdf8', 'dchg', '#facc15', 'dzone', '#ef4444', '#e5e7eb'];
+const SIMCITY_LABELS = {{bldg: 'Buildings', markaz: 'Markaz', amenity: 'Public facilities', road: 'Roads', plot: 'Plots', green: 'Parks and green',
+  parking: 'Parking', water: 'Water supply', sewer: 'Sewerage', drain: 'Storm drains', manhole: 'Manholes', power: 'Electricity',
+  transformer: 'Transformers', gas: 'Gas', light: 'Street lights', smart: 'Smart sensors', signal: 'Traffic signals', grade: 'Flyovers',
+  telecom: 'Mobile towers', furniture: 'Street furniture', dport: 'Drone ports', dpath: 'Drone paths', dchg: 'Drone chargers', dzone: 'Airspace zones'}};
+function showSimcityPlan(plan, basins) {{
+  const add = () => {{
+    ['simcity-bldg', 'simcity-fill', 'simcity-basin', 'simcity-line', 'simcity-pt'].forEach(id => {{ if (map.getLayer(id)) map.removeLayer(id); }});
+    if (map.getSource('simcity-plan')) map.removeSource('simcity-plan');
+    if (map.getSource('simcity-basins')) map.removeSource('simcity-basins');
+    map.addSource('simcity-plan', {{type: 'geojson', data: plan}});
+    map.addSource('simcity-basins', {{type: 'geojson', data: {{type: 'FeatureCollection', features: basins.map(b => ({{type: 'Feature', properties: {{depth: b.depth_m || 1.5}}, geometry: {{type: 'Polygon', coordinates: [b.ring]}}}}))}}}});
+    const isPoly = ['==', ['geometry-type'], 'Polygon'], tall = ['in', ['get', 'sys'], ['literal', ['bldg', 'markaz', 'amenity']]];
+    map.addLayer({{id: 'simcity-fill', type: 'fill', source: 'simcity-plan', filter: ['all', isPoly, ['!', tall], ['!=', ['get', 'sys'], 'dzone']],
+      paint: {{'fill-color': SIMCITY_COLORS, 'fill-opacity': 0.45}}}});
+    map.addLayer({{id: 'simcity-basin', type: 'fill', source: 'simcity-basins', paint: {{'fill-color': '#14b8a6', 'fill-opacity': 0.6, 'fill-outline-color': '#0f766e'}}}});
+    map.addLayer({{id: 'simcity-line', type: 'line', source: 'simcity-plan', filter: ['==', ['geometry-type'], 'LineString'],
+      paint: {{'line-color': SIMCITY_COLORS, 'line-width': ['match', ['get', 'sys'], 'road', ['match', ['get', 'cls'], 'main', 4, 'sub', 3, 1.6], 'drain', 2.2, 1.2], 'line-opacity': 0.9}}}});
+    map.addLayer({{id: 'simcity-pt', type: 'circle', source: 'simcity-plan', filter: ['==', ['geometry-type'], 'Point'], minzoom: 14,
+      paint: {{'circle-color': SIMCITY_COLORS, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 14, 1.5, 18, 4], 'circle-stroke-width': 0.5, 'circle-stroke-color': '#111'}}}});
+    map.addLayer({{id: 'simcity-bldg', type: 'fill-extrusion', source: 'simcity-plan', filter: ['all', isPoly, tall],
+      paint: {{'fill-extrusion-color': SIMCITY_COLORS, 'fill-extrusion-height': ['max', 3, ['get', 'h']], 'fill-extrusion-opacity': 0.85}}}});
+    // legend with a count per system
+    const n = {{}}; plan.features.forEach(f => {{ n[f.properties.sys] = (n[f.properties.sys] || 0) + 1; }});
+    let lg = document.getElementById('simcityLegend');
+    if (!lg) {{ lg = document.createElement('div'); lg.id = 'simcityLegend'; document.body.appendChild(lg); }}
+    lg.style.cssText = 'position:fixed;right:12px;bottom:28px;z-index:9998;max-height:46vh;overflow:auto;background:rgba(17,24,39,.92);color:#e5e7eb;padding:8px 10px;border-radius:8px;font:11px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.4)';
+    const rows = Object.keys(n).filter(k => SIMCITY_LABELS[k]).sort((a, b) => n[b] - n[a]).map(k =>
+      '<div><span style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:' + (SIMCITY_COLORS[SIMCITY_COLORS.indexOf(k) + 1] || '#ccc') + '"></span>' + SIMCITY_LABELS[k] + ' <span style="opacity:.7">' + n[k] + '</span></div>').join('');
+    lg.innerHTML = '<b>SimCity plan</b>' + (basins.length ? '<div><span style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:#14b8a6"></span>Retention basins (in the physics) <span style="opacity:.7">' + basins.length + '</span></div>' : '') + rows +
+      '<div style="margin-top:4px;opacity:.7;max-width:220px">Buildings, drains and retention basins change the flood physics; the other systems are shown for context.</div>';
+  }};
+  if (map.isStyleLoaded()) add(); else map.once('idle', add);
+  map.on('style.load', add);
+}}
+
 // ---- load a plan imported from Islamabad SimCity (?import=<id>) ----
 (function () {{
   const id = new URLSearchParams(location.search).get('import');
@@ -4507,7 +4750,8 @@ fetch('/dem-source').then(r => r.json()).then(d => {{
       const xs = d.aoi.coordinates[0].map(p => p[0]), ys = d.aoi.coordinates[0].map(p => p[1]);
       map.fitBounds([[Math.min.apply(null, xs), Math.min.apply(null, ys)], [Math.max.apply(null, xs), Math.max.apply(null, ys)]], {{padding: 80, duration: 800}});
       const cb = document.getElementById('includeBuildings'); if (cb) cb.checked = true;
-      banner('<b>Imported from Islamabad SimCity:</b> ' + d.name + ' &mdash; ' + d.buildings.length + ' proposed buildings and ' + d.drains.length + ' drains. They replace the real buildings of this area (keep &ldquo;Include real buildings&rdquo; ticked to use them). Set your parameters and run.', false);
+      banner('<b>Imported from Islamabad SimCity:</b> ' + d.name + ' &mdash; ' + d.buildings.length + ' proposed buildings, ' + d.drains.length + ' drains and ' + ((d.basins || []).length) + ' retention basins. They replace the real buildings of this area (keep &ldquo;Include real buildings&rdquo; ticked to use them). Set your parameters and run.', false);
+      if (d.plan && d.plan.features && d.plan.features.length) showSimcityPlan(d.plan, d.basins || []);
     }};
     if (map.loaded()) go(); else map.once('load', go);
   }}).catch(e => banner('Could not load the imported plan (' + e.message + '). Open the link from SimCity again.', true));
@@ -4687,10 +4931,17 @@ def import_plan():
     imp_id = uuid.uuid4().hex[:16]
     keep = {"name": str(d.get("name") or "Imported plan")[:120], "source": str(d.get("source") or "")[:60], "aoi": aoi,
             "buildings": [b for b in d.get("buildings", []) if len(b.get("coords", [])) >= 4],
-            "drains": [x for x in d.get("drains", []) if len(x.get("line", [])) >= 2], "created": time.time()}
+            "drains": [x for x in d.get("drains", []) if len(x.get("line", [])) >= 2],
+            # retention parks: polygons dug into the terrain as storage basins (depth_m, default 1.5 m)
+            "basins": [x for x in d.get("basins", []) if len(x.get("ring", [])) >= 4],
+            # the whole plan (every system) for display; only buildings, drains and basins change the physics
+            "plan": d.get("plan") if isinstance(d.get("plan"), dict) else None, "created": time.time()}
+    if keep["plan"] and len(keep["plan"].get("features", [])) > 60000:
+        keep["plan"] = {"type": "FeatureCollection", "features": keep["plan"]["features"][:60000]}
     with open(os.path.join(IMPORTS, imp_id + ".json"), "w") as f:
         json.dump(keep, f)
-    return jsonify({"id": imp_id, "buildings": len(keep["buildings"]), "drains": len(keep["drains"])})
+    return jsonify({"id": imp_id, "buildings": len(keep["buildings"]), "drains": len(keep["drains"]), "basins": len(keep["basins"]),
+                    "plan_features": len((keep["plan"] or {}).get("features", []))})
 
 
 def _load_import(imp_id):
@@ -6301,6 +6552,38 @@ def area_pmd_lakes_nearby():
     return jsonify({"lakes": lakes, "search_center": [lon_c, lat_c], "radius_km": radius_km})
 
 
+@app.route("/glof/outburst-hydrograph", methods=["POST"])
+def glof_outburst_hydrograph():
+    """Volume-conserving breach hydrograph for a lake (released at the lake as a point source by /run)."""
+    body = request.get_json(silent=True) or {}
+    try:
+        v = float(body["volume_m3"]); q = float(body["peak_m3s"])
+        hb = body.get("breach_height_m")
+        return jsonify(glof_utils.outburst_hydrograph(v, q, breach_height_m=float(hb) if hb else None))
+    except (KeyError, TypeError, ValueError) as e:
+        return jsonify({"error": f"could not build the outburst hydrograph: {e}"}), 400
+
+
+@app.route("/glof/preconditions", methods=["POST"])
+def glof_preconditions():
+    """Melt-season pre-GLOF screening at the area centroid (or a given lon/lat)."""
+    import glof_preconditions_utils as gp
+    from shapely.geometry import shape as _shape
+    body = request.get_json(silent=True) or {}
+    try:
+        if body.get("lat") is not None and body.get("lon") is not None:
+            lat, lon = float(body["lat"]), float(body["lon"])
+        elif body.get("geometry"):
+            c = _shape(body["geometry"]).centroid; lat, lon = c.y, c.x
+        else:
+            return jsonify({"error": "no geometry or lat/lon"}), 400
+        r = gp.assess(lat, lon, as_of=body.get("as_of"))
+        r.pop("history", None) if not body.get("history") else None
+        return jsonify(r)
+    except Exception as e:
+        return jsonify({"error": f"could not assess melt season: {e}"}), 400
+
+
 @app.route("/glof/historical-events", methods=["POST"])
 def glof_historical_events():
     """Documented outburst events (HMAGLOFDB) near the AOI centroid / a lon-lat, plus the Popov-vs-observed check."""
@@ -7038,6 +7321,12 @@ def _resolve_boundary_item(header, dem, src_crs, item, log_path):
     missing/invalid or a real lon/lat snap fails entirely (whole edge
     NODATA)."""
     edge = item.get("edge")
+    if edge == "P":
+        # interior point source (lake outburst): projected into the terrain's CRS; flood_model snaps it to a cell
+        if item.get("lon") is None or item.get("lat") is None:
+            return None
+        x, y = Transformer.from_crs("EPSG:4326", src_crs, always_xy=True).transform(float(item["lon"]), float(item["lat"]))
+        return {"point_xy": [x, y], "name": item.get("name", "outburst")}
     if edge not in ("N", "E", "S", "W"):
         with open(log_path, "a") as logf:
             logf.write(f"[boundary] skipping item with invalid/missing edge: {item}\n")
@@ -7316,6 +7605,34 @@ def execute_fis_run(run_id, run_dir, dem_ascii_path, rain_mm_hr, duration_hr,
             except Exception as e:
                 with open(log_path, "a") as logf:
                     logf.write(f"[import] drains failed, continuing without them: {e}\n")
+        if imported and imported.get("basins"):
+            # retention parks from the plan: each polygon is lowered by its depth, so the shallow-water solver fills it first
+            # and it spills only when full (the same capture-then-overflow behaviour as SAILAB's own catchment basins)
+            try:
+                from rasterio.features import rasterize as _rz
+                from rasterio.transform import from_origin
+                from shapely.geometry import Polygon as _Pg
+                from shapely.ops import transform as _st
+                header, dem = _read_ascii(dem_ascii_path)
+                _cs = float(header["cellsize"])
+                _tr = from_origin(float(header["xllcorner"]), float(header["yllcorner"]) + int(header["nrows"]) * _cs, _cs, _cs)
+                _to = Transformer.from_crs("EPSG:4326", src_crs, always_xy=True).transform
+                _valid = dem != header.get("nodata_value", -9999)
+                _dug, _vol = 0, 0.0
+                for _b in imported["basins"]:
+                    _g = _st(_to, _Pg(_b["ring"]))
+                    if _g.is_empty or not _g.is_valid:
+                        continue
+                    _m = _rz([(_g, 1)], out_shape=dem.shape, transform=_tr, fill=0, all_touched=False).astype(bool) & _valid
+                    _d = max(0.2, min(4.0, float(_b.get("depth_m", 1.5))))
+                    dem[_m] = dem[_m] - _d
+                    _dug += int(_m.sum()); _vol += float(_m.sum()) * _cs * _cs * _d
+                _write_ascii(dem_ascii_path, header, dem)
+                with open(log_path, "a") as logf:
+                    logf.write(f"[import] {len(imported['basins'])} retention basins dug ({_dug} cells, {_vol:.0f} m3 of storage)\n")
+            except Exception as e:
+                with open(log_path, "a") as logf:
+                    logf.write(f"[import] basins failed, continuing without them: {e}\n")
         if include_buildings:
             try:
                 to_src = Transformer.from_crs("EPSG:4326", src_crs, always_xy=True).transform
@@ -7639,6 +7956,14 @@ def execute_fis_run(run_id, run_dir, dem_ascii_path, rain_mm_hr, duration_hr,
                     logf.write(f"[infra] risk assessment failed: {e}\n")
                 summary["infra_risk"] = None
 
+            # People exposed (WorldPop) and flooded area excluding normal river/lake water (JRC GSW): both ~0.05 s.
+            try:
+                summary.update(_water_and_people(run_dir, bare_header, src_crs, summary))
+                _pt = _tlog(log_path, "people exposed + permanent water", _pt)
+            except Exception as e:
+                with open(log_path, "a") as logf:
+                    logf.write(f"[people/water] failed: {e}\n")
+
             # Real damage % by land use + real Getis-Ord Gi* hotspot
             # analysis is intentionally NOT computed here. It used to run
             # synchronously in this exact spot and was the real cause of a
@@ -7907,6 +8232,215 @@ def solver_status():
     snap["runs"] = runs
     snap["jobs"] = jobs
     return jsonify(snap)
+
+
+def _run_grid(run_dir, header=None):
+    if header is None:
+        header, _ = _read_ascii(os.path.join(run_dir, "results", "res.max"))
+    nr, nc, cs = int(header["nrows"]), int(header["ncols"]), float(header["cellsize"])
+    tr = rasterio.transform.from_origin(header["xllcorner"], header["yllcorner"] + nr * cs, cs, cs)
+    return tr, (nr, nc), cs
+
+
+def _acc_factor(summary):
+    try:
+        if summary.get("acc_depth_correction_applied"):
+            return float(summary.get("acc_depth_correction_factor", 1.0)) or 1.0
+    except (TypeError, ValueError):
+        pass
+    return 1.0
+
+
+def _water_and_people(run_dir, header, src_crs, summary, wet=0.15):
+    """Population exposure (WorldPop) and flooded area net of permanent water (JRC GSW). Saves permanent_water.npy."""
+    import gsw_utils, population_utils
+    out = {}
+    tr, shp, cs = _run_grid(run_dir, header)
+    hdr, depth = _read_ascii(os.path.join(run_dir, "results", "res.max"))
+    depth = np.where(depth == hdr.get("nodata_value", -9999.0), 0.0, depth) / _acc_factor(summary)
+    _, dem = _read_ascii(os.path.join(run_dir, "dem_bare.ascii")) if os.path.exists(os.path.join(run_dir, "dem_bare.ascii")) else (None, None)
+    valid = (dem != -9999) if dem is not None and dem.shape == depth.shape else np.ones(depth.shape, bool)
+    a = cs * cs / 1e6
+    if gsw_utils.available():
+        perm = gsw_utils.permanent_water_mask(tr, shp, src_crs, cellsize_m=cs)
+        np.save(os.path.join(run_dir, "permanent_water.npy"), perm)
+        wet_all = (depth > 0.05) & valid
+        out["permanent_water"] = {"permanent_water_km2": round(float((perm & valid).sum() * a), 4),
+                                  "flooded_km2_all": round(float(wet_all.sum() * a), 4),
+                                  "flooded_km2_excl_permanent_water": round(float((wet_all & ~perm).sum() * a), 4),
+                                  "source": "JRC Global Surface Water v1.4 (Pekel et al. 2016): occurrence >= 50 % and >= 9 months/yr"}
+        valid_people = valid & ~perm
+    else:
+        valid_people = valid
+    try:
+        import fsm_pk_utils
+        if fsm_pk_utils.available():
+            cls = fsm_pk_utils.classes_on_grid(tr, shp, src_crs)
+            out["fsm_pk_agreement"] = {"by_class": fsm_pk_utils.agreement_with_run(cls, (depth > 0.05) & valid, valid),
+                                       "citation": fsm_pk_utils.CITATION}
+    except Exception as e:
+        out["fsm_pk_agreement"] = {"error": str(e)[:200]}
+    try:
+        lp = os.path.join(run_dir, "lulc.npy")
+        if os.path.exists(lp):
+            lulc = np.load(lp)
+            if lulc.shape == depth.shape and (lulc == 40).any():
+                import wapor_utils
+                out["crop_biomass_exposed"] = wapor_utils.flooded_cropland(tr, shp, src_crs, (lulc == 40) & valid, (depth > 0.05) & valid)
+    except Exception as e:
+        out["crop_biomass_exposed"] = {"error": str(e)[:200]}
+    if population_utils.available():
+        pop = population_utils.population_on_grid(tr, shp, src_crs)
+        out["people_exposed"] = population_utils.exposure(depth, pop, valid_people, wet=wet)
+    return out
+
+
+@app.route("/runs/<run_id>/people")
+def run_people(run_id):
+    """People exposed and net flooded area for a finished run (computed now for runs made before this existed)."""
+    run_dir = os.path.join(FIS_CACHE, run_id)
+    if "/" in run_id or ".." in run_id or not os.path.isdir(run_dir):
+        abort(404)
+    try:
+        with open(os.path.join(run_dir, "summary.json")) as f:
+            sm = json.load(f)
+        if "people_exposed" in sm:
+            return jsonify({k: sm.get(k) for k in ("people_exposed", "permanent_water")})
+        with open(os.path.join(run_dir, "run_meta.json")) as f:
+            meta = json.load(f)
+        out = _water_and_people(run_dir, None, meta["src_crs"], sm)
+        sm.update(out)
+        with open(os.path.join(run_dir, "summary.json"), "w") as f:
+            json.dump(sm, f)
+        return jsonify(out)
+    except Exception as e:
+        return jsonify({"error": f"could not compute people exposed: {e}"}), 400
+
+
+@app.route("/runs/<run_id>/observed-gfm", methods=["POST"])
+def run_observed_gfm(run_id):
+    """Scores a run against Copernicus GFM observed flooding (Sentinel-1) for a date window, fetched automatically.
+    Scored only where GFM observed the ground, outside GFM's exclusion mask and outside permanent water."""
+    import gfm_utils, observed_validation_utils as ov
+    run_dir = os.path.join(FIS_CACHE, run_id)
+    if "/" in run_id or ".." in run_id or not os.path.isdir(run_dir):
+        abort(404)
+    body = request.get_json(silent=True) or {}
+    start, end = body.get("start"), body.get("end")
+    if not start or not end:
+        return jsonify({"error": "give start and end dates (YYYY-MM-DD)"}), 400
+    try:
+        with open(os.path.join(run_dir, "run_meta.json")) as mf:
+            meta = json.load(mf)
+        header, depth = _read_ascii(os.path.join(run_dir, "results", "res.max"))
+        try:
+            with open(os.path.join(run_dir, "summary.json")) as sf:
+                sm = json.load(sf)
+        except (OSError, ValueError):
+            sm = {}
+        _, dem = _read_ascii(os.path.join(run_dir, "dem_bare.ascii"))
+        valid = dem != -9999
+        tr, shp, cs = _run_grid(run_dir, header)
+        g = gfm_utils.observed_flood_on_grid(tr, shp, meta["src_crs"], start, end, mode=body.get("mode", "max"))
+        if g["n_scenes"] == 0:
+            return jsonify({"error": "no Sentinel-1 flood scenes cover this area in that window; widen the dates", "n_scenes": 0}), 404
+        pw_path = os.path.join(run_dir, "permanent_water.npy")
+        perm = np.load(pw_path) if os.path.exists(pw_path) else np.zeros(shp, bool)
+        thr = float(body.get("wet_threshold_m", 0.05))
+        model_wet = (depth / _acc_factor(sm)) > thr
+        scored = valid & g["observed"] & ~g["exclusion"] & ~perm
+        res = ov.score_extent(model_wet, g["flooded"], scored, cs * cs / 1e6)
+        res.update({"wet_threshold_m": thr, "observed_source": "Copernicus GFM (Sentinel-1 ensemble, 20 m)",
+                    "gfm": gfm_utils.summary_stats(g, cs * cs, valid), "scenes": g["scenes"], "cached": g["cached"],
+                    "scored_fraction_of_area": round(float(scored.sum() / max(1, valid.sum())), 3)})
+        if res["scored_fraction_of_area"] < 0.3:
+            res["warning"] = (f"Only {res['scored_fraction_of_area']:.0%} of this area can be judged from radar: GFM excludes dense "
+                              "urban areas, radar shadow and sand, where Sentinel-1 cannot see water. Treat the score as unreliable.")
+        np.savez_compressed(os.path.join(run_dir, f"gfm_{start}_{end}.npz"), flooded=g["flooded"], observed=g["observed"])
+        return jsonify(res)
+    except Exception as e:
+        return jsonify({"error": f"could not fetch or score GFM: {e}"}), 400
+
+
+@app.route("/area/susceptibility-national", methods=["POST"])
+def area_susceptibility_national():
+    """FSM-PK national 30 m flood susceptibility classes (Waleed & Sajjad 2025) for the drawn area + map overlay."""
+    import fsm_pk_utils
+    body = request.get_json(silent=True) or {}
+    if not body.get("geometry"):
+        return jsonify({"error": "no geometry"}), 400
+    model = body.get("model", "lgbm")
+    if model not in fsm_pk_utils.FILES or not fsm_pk_utils.available(model):
+        return jsonify({"error": "the national susceptibility map is not installed on this server"}), 400
+    try:
+        return jsonify(fsm_pk_utils.for_geometry(body["geometry"], model))
+    except Exception as e:
+        return jsonify({"error": f"could not read the susceptibility map: {e}"}), 400
+
+
+@app.route("/area/groundwater", methods=["POST"])
+def area_groundwater():
+    """GRACE/GRACE-FO water-storage and groundwater trend for the drawn area's region."""
+    import grace_utils
+    body = request.get_json(silent=True) or {}
+    if not body.get("geometry"):
+        return jsonify({"error": "no geometry"}), 400
+    if not grace_utils.available():
+        return jsonify({"error": "GRACE data is not installed on this server"}), 400
+    try:
+        return jsonify(grace_utils.assess(body["geometry"]))
+    except Exception as e:
+        return jsonify({"error": f"could not compute water storage: {e}"}), 400
+
+
+@app.route("/area/water-quality", methods=["POST"])
+def area_water_quality():
+    """Sentinel-2 chlorophyll (NDCI) and turbidity (NDTI) screening for permanent water in the drawn area."""
+    import water_quality_utils as wq
+    body = request.get_json(silent=True) or {}
+    if not body.get("geometry"):
+        return jsonify({"error": "no geometry"}), 400
+    try:
+        r = wq.assess(body["geometry"], days=int(body.get("days", 90)))
+        return jsonify(r), (400 if r.get("error") else 200)
+    except Exception as e:
+        return jsonify({"error": f"could not read Sentinel-2: {e}"}), 400
+
+
+@app.route("/area/flood-history", methods=["POST"])
+def area_flood_history():
+    """Past floods at the drawn area: DFO event archive (1985-2021) + GFM observed maximum extent per monsoon (2015-)."""
+    import flood_history_utils as fh, gfm_utils
+    from concurrent.futures import ThreadPoolExecutor
+    body = request.get_json(silent=True) or {}
+    geom = body.get("geometry")
+    if not geom:
+        return jsonify({"error": "no geometry"}), 400
+    try:
+        events = fh.dfo_events_for(geom)
+        out = {"dfo_events": events, "dfo_note": "Dartmouth Flood Observatory archive (1985-2021), scholarly/educational use."}
+        if body.get("gfm", True):
+            import datetime as _dt
+            from shapely.geometry import shape as _shape
+            from pyproj import Transformer as _T
+            g = _shape(geom); lon, lat = g.centroid.x, g.centroid.y
+            epsg = 32600 + int((lon + 180) // 6) + 1
+            to = _T.from_crs("EPSG:4326", f"EPSG:{epsg}", always_xy=True).transform
+            from shapely.ops import transform as _tf
+            gu = _tf(to, g); minx, miny, maxx, maxy = gu.bounds
+            cs = max(20.0, ((maxx - minx) * (maxy - miny) / 4e6) ** 0.5)  # <= ~4M cells
+            nc, nr = int((maxx - minx) / cs) + 1, int((maxy - miny) / cs) + 1
+            tr = rasterio.transform.from_origin(minx, maxy, cs, cs)
+            inside = rasterio.features.geometry_mask([gu], (nr, nc), tr, invert=True)
+            y1 = _dt.date.today().year
+            years = list(range(int(body.get("from_year", 2015)), y1 + 1))
+            with ThreadPoolExecutor(max_workers=6) as ex:
+                rows = list(ex.map(lambda y: fh.gfm_yearly(tr, (nr, nc), f"EPSG:{epsg}", cs * cs, inside, [y])[0], years))
+            out["gfm_yearly"] = rows
+            out["gfm_note"] = "Copernicus GFM maximum observed flood extent, June-October each year (Sentinel-1, 20 m)."
+        return jsonify(out)
+    except Exception as e:
+        return jsonify({"error": f"could not build flood history: {e}"}), 400
 
 
 @app.route("/runs/<run_id>/validate-observed", methods=["POST"])

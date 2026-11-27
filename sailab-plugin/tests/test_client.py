@@ -106,3 +106,14 @@ def test_simcity_adapter_scores_with_scenario_object(url):
     out = sim.evaluate({"rain_mm_hr": 60}, Sc())
     assert set(out) == {m.key for m in sim.metrics} and out["flooded_area_km2"] == 1.5
     assert SailabFloodSimulator(SailabClient(url), fast=True).evaluate({}, Sc())["flooded_area_km2"] == 0.5
+
+
+def test_new_result_fields():
+    from sailab_client.client import FloodResult
+    r = FloodResult("x", {"people_exposed": {"population_exposed": 125}, "permanent_water": {"flooded_km2_excl_permanent_water": 1.9},
+                          "water_balance_ratio": 1.08, "fsm_pk_agreement": {"by_class": {"very high": {"share_of_wet_pct": 40}}},
+                          "crop_biomass_exposed": {"biomass_t_per_yr_in_flooded_cropland": 950.0}}, "http://h")
+    assert r.people_exposed == 125 and r.flooded_area_excl_normal_water_km2 == 1.9 and r.reliable
+    assert r.water_balance_ratio == 1.08 and r.national_susceptibility_agreement["very high"]["share_of_wet_pct"] == 40
+    assert r.crop_biomass_t == 950.0
+    assert not FloodResult("y", {"water_balance_warning": "created water"}, "http://h").reliable

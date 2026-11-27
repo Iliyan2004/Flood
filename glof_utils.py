@@ -310,3 +310,32 @@ def pmd_lake_by_id(pmd_id):
     if g.empty:
         return None
     return _pmd_row(g.iloc[0])
+
+
+def froehlich_breach_time_hr(volume_m3, breach_height_m):
+    """Froehlich (2008, J. Water Resour. Plann. Manage. 134(4)) breach formation time:
+    tf = 0.0176 * sqrt(Vw / (g * hb^2)) hours (Vw m^3, hb m)."""
+    if volume_m3 <= 0 or breach_height_m <= 0:
+        return None
+    return 0.0176 * (volume_m3 / (9.81 * breach_height_m ** 2)) ** 0.5
+
+
+def outburst_hydrograph(volume_m3, peak_m3s, breach_height_m=None, rise_frac=1 / 3, n=25):
+    """Volume-conserving triangular outburst hydrograph released at the lake.
+
+    Total duration T = 2 V / Qp, so the area under the triangle equals the lake volume exactly. Rise time = Froehlich (2008)
+    breach-formation time when a breach height is given (capped at 80 % of T), otherwise rise_frac * T (assumption: outbursts
+    rise faster than they recede). Returns {times_hr, q_m3s, duration_hr, time_to_peak_hr, volume_check_m3, basis}."""
+    if volume_m3 <= 0 or peak_m3s <= 0:
+        raise ValueError("volume and peak must be positive")
+    T = 2.0 * volume_m3 / peak_m3s / 3600.0
+    tf = froehlich_breach_time_hr(volume_m3, breach_height_m) if breach_height_m else None
+    tp = min(0.8 * T, tf) if tf else rise_frac * T
+    tp = max(tp, min(T * 0.05, 0.05))
+    import numpy as _np
+    up = _np.linspace(0, tp, max(3, n // 3)); dn = _np.linspace(tp, T, n)[1:]
+    t = _np.concatenate([up, dn]); q = _np.interp(t, [0, tp, T], [0, peak_m3s, 0])
+    vol = float(_np.trapezoid(q, t * 3600.0))
+    return {"times_hr": [round(float(x), 5) for x in t], "q_m3s": [round(float(x), 3) for x in q], "duration_hr": round(T, 4),
+            "time_to_peak_hr": round(tp, 4), "volume_check_m3": round(vol), "rise_basis":
+            ("Froehlich (2008) breach formation time" if tf and tp == tf else f"{rise_frac:.2f} of the duration (assumed)")}

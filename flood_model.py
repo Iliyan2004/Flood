@@ -763,6 +763,106 @@ def bdy_block_hvar(name, times_hr, levels_m):
     return "\n".join(lines) + "\n"
 
 
+
+def lake_release_cells(dem, nodata, ri, ci, cellsize, breach_width_m=60.0, max_search_cells=4_000_000):
+    """Where a lake outburst should enter the model, and over how many cells.
+
+    A lake that does not exist in the DEM (SRTM shows the dry basin or the glacier/moraine dam) is a closed depression;
+    water injected at the lake centre must first fill that basin, which piles it up at one cell. Instead: fill the DEM's
+    depressions (morphological reconstruction, the standard priority-flood equivalent), find the depression that contains
+    the point, and release at its spill cell (the lowest cell just outside the basin whose ground is at or below the
+    spill level), i.e. where the breached lake actually leaves. The discharge is spread over a square block about one
+    breach width across (default 60 m; LISFLOOD-FP point sources are single cells, so one block = several sources).
+    Returns (list of (row, col), info dict)."""
+    from skimage.morphology import reconstruction
+    from scipy import ndimage
+    z = np.where(dem == nodata, np.inf, dem).astype(np.float64)
+    if z.size > max_search_cells:
+        return [(ri, ci)], {"release": "lake point (domain too large for the spill search)"}
+    big = float(np.nanmax(z[np.isfinite(z)])) + 1.0
+    zz = np.where(np.isfinite(z), z, big)
+    # outlets: the grid border AND every terrain cell touching a no-terrain cell (the drawn area's true edge, where the
+    # model lets water leave); treating no-terrain as walls would seal the valley's real exit
+    valid = np.isfinite(z)
+    edge = np.zeros_like(valid); edge[0, :] = edge[-1, :] = edge[:, 0] = edge[:, -1] = True
+    edge |= valid & ndimage.binary_dilation(~valid, structure=np.ones((3, 3), bool))
+    seed = np.where(edge | ~valid, zz, big)
+    seed[~valid] = zz[~valid]
+    filled = reconstruction(seed, np.where(valid, zz, np.nanmin(zz)), method="erosion")
+    filled[~valid] = big
+    depth_fill = np.where(valid, filled - zz, 0.0)
+    info = {"release": "lake point", "basin_fill_depth_m": round(float(depth_fill[ri, ci]), 2)}
+    # a point placed on the dam or glacier above the lake: walk down the steepest descent to the first closed hollow
+    path_r, path_c = ri, ci
+    for _ in range(4000):
+        if depth_fill[path_r, path_c] > 0.5:
+            break
+        best, br, bc = zz[path_r, path_c], path_r, path_c
+        for dr in (-1, 0, 1):
+            for dc in (-1, 0, 1):
+                rr, cc = path_r + dr, path_c + dc
+                if (dr or dc) and 0 <= rr < z.shape[0] and 0 <= cc < z.shape[1] and valid[rr, cc] and zz[rr, cc] < best:
+                    best, br, bc = zz[rr, cc], rr, cc
+        if (br, bc) == (path_r, path_c):
+            break
+        path_r, path_c = br, bc
+    if depth_fill[path_r, path_c] > 0.5:
+        info["walked_down_m"] = round(float(np.hypot(path_r - ri, path_c - ci)) * cellsize)
+        ri, ci = path_r, path_c
+    r0, c0 = ri, ci
+    if depth_fill[ri, ci] > 0.5:
+        lab, _ = ndimage.label(depth_fill > 0.01)
+        basin = lab == lab[ri, ci]
+        spill = float(filled[ri, ci])
+        ring = ndimage.binary_dilation(basin, structure=np.ones((3, 3), bool)) & ~basin & np.isfinite(z)
+        cand = ring & (zz <= spill + 0.01)
+        if cand.any():
+            rr, cc = np.nonzero(cand)
+            k = int(np.argmin(zz[rr, cc] + 1e-6 * np.hypot(rr - ri, cc - ci)))
+            r0, c0 = int(rr[k]), int(cc[k])
+            info = {"release": "spill point of the lake basin", "basin_fill_depth_m": round(float(depth_fill[ri, ci]), 2),
+                    "spill_level_m": round(spill, 2), "basin_area_km2": round(float(basin.sum()) * cellsize ** 2 / 1e6, 3),
+                    "distance_from_lake_point_m": round(float(np.hypot(r0 - ri, c0 - ci)) * cellsize)}
+    # Walk on down the steepest-descent path until the ground flattens (mean slope over the next ~500 m below 15 %).
+    # Measured on the Shishper case: released on the glacier tongue (30-200 % slopes), ACC created water (CPU and CUDA) and
+    # DG2's timestep collapsed to 2e-4 s; released where the channel reaches the valley floor, ACC conserved volume exactly.
+    # Skipping the steep reach costs only its travel time (minutes) and is reported.
+    def _mean_slope_ahead(r, c, n=max(5, int(500 / cellsize))):
+        z0, pr, pc, d = zz[r, c], r, c, 0.0
+        for _ in range(n):
+            best, br, bc = zz[pr, pc], pr, pc
+            for dr in (-1, 0, 1):
+                for dc in (-1, 0, 1):
+                    rr, cc = pr + dr, pc + dc
+                    if (dr or dc) and 0 <= rr < z.shape[0] and 0 <= cc < z.shape[1] and valid[rr, cc] and zz[rr, cc] < best:
+                        best, br, bc = zz[rr, cc], rr, cc
+            if (br, bc) == (pr, pc):
+                break
+            d += cellsize * (1.414 if br != pr and bc != pc else 1.0); pr, pc = br, bc
+        return (z0 - zz[pr, pc]) / d if d > 0 else 0.0
+    walked = 0.0; r1, c1 = r0, c0
+    for _ in range(int(15000 / cellsize)):
+        if _mean_slope_ahead(r1, c1) < 0.15:
+            break
+        best, br, bc = zz[r1, c1], r1, c1
+        for dr in (-1, 0, 1):
+            for dc in (-1, 0, 1):
+                rr, cc = r1 + dr, c1 + dc
+                if (dr or dc) and 0 <= rr < z.shape[0] and 0 <= cc < z.shape[1] and valid[rr, cc] and zz[rr, cc] < best:
+                    best, br, bc = zz[rr, cc], rr, cc
+        if (br, bc) == (r1, c1):
+            break
+        walked += cellsize * (1.414 if br != r1 and bc != c1 else 1.0); r1, c1 = br, bc
+    if walked > 0:
+        info["moved_down_steep_reach_m"] = round(walked); info["release"] = info["release"] + ", moved to the valley floor"
+        info["elevation_drop_m"] = round(float(zz[r0, c0] - zz[r1, c1]), 1)
+        r0, c0 = r1, c1
+    half = max(1, int(round(breach_width_m / cellsize))) // 2   # block of about breach_width_m across (odd number of cells)
+    cells = [(r, c) for r in range(r0 - half, r0 + half + 1) for c in range(c0 - half, c0 + half + 1)
+             if 0 <= r < dem.shape[0] and 0 <= c < dem.shape[1] and dem[r, c] != nodata]
+    info["n_release_cells"] = len(cells); info["release_rc"] = [r0, c0]
+    return cells or [(r0, c0)], info
+
 def write_bci_file(path, header, outlet_edges, inflows=None, outflows=None):
     """Real multi-inflow, multi-outflow boundary conditions -- generalizes
     the app's original single-inflow-edge design to any number of real,
@@ -852,6 +952,11 @@ def write_bci_file(path, header, outlet_edges, inflows=None, outflows=None):
             cursor = max(cursor, e)
         if cursor < span:
             lines.append(f"{edge}   {origin + cursor:.4f}   {origin + span:.4f}   CLOSED")
+    for inflow in inflows:
+        if inflow.get("edge") == "P" and inflow.get("point_xy") is not None:
+            # one P line per release cell, all sharing one hydrograph whose flux was divided by (cells x cell width)
+            for x, y in (inflow.get("point_xys") or [inflow["point_xy"]]):
+                lines.append(f"P   {x:.3f}   {y:.3f}   QVAR   {inflow['bdy_name']}")
     with open(path, "w") as f:
         f.write("\n".join(lines) + "\n")
 
@@ -1928,7 +2033,10 @@ def main():
     if args.solver == "auto":
         resolved_solver, solver_reason = choose_solver_for_terrain(
             dem, header["cellsize"], nodata=nodata,
-            has_boundary_inflow=(len(inflows_in) > 0 or coastal_hvar_in is not None))
+            # Only EDGE inflows force ACC (DG2's timestep collapsed under an edge discharge spike). An interior point
+            # source (lake outburst) does not: on the Shishper test (30 m SRTM, 3,737 m3/s) ACC created water from
+            # ~25 min (2.9e7 m3 stored vs 1.5e6 released, on CPU and CUDA alike) while DG2 conserved it exactly.
+            has_boundary_inflow=(any(i.get("point_xy") is None for i in inflows_in) or coastal_hvar_in is not None))
     else:
         resolved_solver, solver_reason = args.solver, f"explicitly requested via --solver {args.solver}"
     print(f"[{MODEL_NAME}] Solver: {resolved_solver.upper()} -- {solver_reason}")
@@ -2025,6 +2133,31 @@ def main():
 
     resolved_inflows = []
     for idx, inflow in enumerate(inflows_in):
+        if inflow.get("point_xy") is not None:
+            # Interior point source (e.g. a lake outburst released at the lake itself). LISFLOOD-FP reads a point QVAR
+            # value per metre of cell width (measured: 10 m3/s written as 10 gave 30x the volume on both CPU and CUDA),
+            # so the flux is divided by one cell width. Snapped to the centre of the cell containing the point.
+            px, py = map(float, inflow["point_xy"])
+            ci = int((px - header["xllcorner"]) // cs); ri = int((header["yllcorner"] + nrows * cs - py) // cs)
+            if not (0 <= ci < ncols and 0 <= ri < nrows):
+                raise ValueError(f"point inflow '{inflow.get('name', idx + 1)}' lies outside the model area")
+            if dem[ri, ci] == nodata:
+                raise ValueError(f"point inflow '{inflow.get('name', idx + 1)}' falls on a cell with no terrain; move it inside the area")
+            if inflow.get("release_at_spill", True):
+                cells, rel_info = lake_release_cells(dem, nodata, ri, ci, cs, inflow.get("breach_width_m", 60.0))
+            else:
+                cells, rel_info = [(ri, ci)], {"release": "given point", "n_release_cells": 1}
+            pts = [(header["xllcorner"] + (c + 0.5) * cs, header["yllcorner"] + (nrows - r - 0.5) * cs) for r, c in cells]
+            print(f"[inflow] {inflow.get('name', 'point')}: {rel_info}", flush=True)
+            duration_hr = inflow.get("duration_hr", 0.0)
+            resolved_inflows.append({
+                "edge": "P", "point_xy": pts[0], "point_xys": pts, "release_info": rel_info, "point_rc": cells[0], "start_m": 0.0,
+                "end_m": cs * len(pts),
+                "peak_m3s": inflow["peak_m3s"], "bdy_ref_name": f"river{idx + 1}" if duration_hr > 0 else None,
+                "duration_hr": duration_hr, "rise_frac": inflow.get("rise_frac", 0.5), "series": inflow.get("series"),
+                "applied_width_m": cs * len(pts), "name": inflow.get("name", f"inflow{idx + 1}"),
+                "const_bdy_name": None if duration_hr > 0 else f"river{idx + 1}"})
+            continue
         edge = inflow["edge"]
         span = edge_span_m(edge)
         half_w = max(inflow.get("width_m", 30.0), cs) / 2.0
@@ -2113,7 +2246,7 @@ def main():
         resolved_outflows.append({"edge": edge, "start_m": start_m, "end_m": end_m,
                                    "name": outflow.get("name", f"outflow{idx + 1}")})
 
-    bci_inflow_specs = [{"edge": i["edge"], "start_m": i["start_m"], "end_m": i["end_m"],
+    bci_inflow_specs = [{"edge": i["edge"], "start_m": i["start_m"], "end_m": i["end_m"], "point_xy": i.get("point_xy"), "point_xys": i.get("point_xys"),
                           "peak_m3s": i["peak_m3s"], "bdy_name": i["bdy_ref_name"] or i["const_bdy_name"]}
                          for i in resolved_inflows]
     if resolved_coastal_hvar:
@@ -2211,6 +2344,8 @@ def main():
     # write_par_file). HVAR (coastal) runs on the GPU since the cuda_acc_solver.cu stage-gate patch.
     cuda_unsafe_reason = None
     for i in resolved_inflows:
+        if i["edge"] == "P":
+            continue  # point sources are refused above if their cell has no terrain
         if inflow_segment_touches_nodata(dem, header, nodata, i["edge"], i["start_m"], i["end_m"]):
             cuda_unsafe_reason = (f"inflow '{i['name']}' on the {i['edge']} edge covers NODATA cells "
                                   f"(CUDA would drain/destabilise it)")
@@ -2379,8 +2514,25 @@ def main():
         else:
             total_inflow_m3 += i["peak_m3s"] * sim_hours * 3600.0
     summary["cumulative_river_inflow_m3"] = total_inflow_m3
+    # Water-balance check: the most water ever stored in the domain cannot exceed what went in (rain + inflows). The CUDA
+    # path reports no mass error, so a solver blow-up (seen on Karakoram-steep terrain with a concentrated inflow: up to 200x
+    # the input) was invisible. Flag anything above 1.25x.
+    try:
+        _input = float(summary.get("cumulative_rainfall_input_m3") or 0) + float(total_inflow_m3 or 0)
+        _peak_vol = float(np.nanmax(mass_rows[:, 5]))
+        if _input > 0:
+            summary["water_balance_ratio"] = round(_peak_vol / _input, 3)
+            if _peak_vol > 1.25 * _input:
+                summary["water_balance_warning"] = (f"The solver stored {_peak_vol / _input:.1f}x the water put in "
+                                                    f"({_peak_vol:,.0f} vs {_input:,.0f} m3): it created water, so depths and extent "
+                                                    "are not reliable. Usually extreme slopes with a concentrated inflow; release the "
+                                                    "inflow lower down the valley or use a coarser terrain grid.")
+                print(f"WARNING: {summary['water_balance_warning']}")
+    except Exception:
+        pass
     summary["inflows"] = [{"name": i["name"], "edge": i["edge"], "peak_m3s": i["peak_m3s"],
-                            "duration_hr": i["duration_hr"], "width_m": i["applied_width_m"]}
+                            "duration_hr": i["duration_hr"], "width_m": i["applied_width_m"],
+                            **({"release": i["release_info"]} if i.get("release_info") else {})}
                            for i in resolved_inflows]
     summary["outflows"] = [{"name": o["name"], "edge": o["edge"], "width_m": o["end_m"] - o["start_m"]}
                             for o in resolved_outflows]

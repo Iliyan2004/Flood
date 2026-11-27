@@ -1,0 +1,187 @@
+{
+ "district": {
+  "Badin": {
+   "exposed_value_usd": 459438686.9913892,
+   "loss_usd_cell_mean": 3874964.062626204,
+   "loss_usd_nearest": 2662053.854950969
+  },
+  "Central Karachi": {
+   "exposed_value_usd": 28570585195.565666,
+   "loss_usd_cell_mean": 0.0,
+   "loss_usd_nearest": 0.0
+  },
+  "Dadu": {
+   "exposed_value_usd": 584040463.3783572,
+   "loss_usd_cell_mean": 38213179.77501617,
+   "loss_usd_nearest": 46170416.83095613
+  },
+  "East Karachi": {
+   "exposed_value_usd": 47138031754.502045,
+   "loss_usd_cell_mean": 0.0,
+   "loss_usd_nearest": 0.0
+  },
+  "Ghotki": {
+   "exposed_value_usd": 1438534835.2198906,
+   "loss_usd_cell_mean": 7693728.0107968,
+   "loss_usd_nearest": 3151108.565339948
+  },
+  "Hyderabad": {
+   "exposed_value_usd": 19140751054.061783,
+   "loss_usd_cell_mean": 296223231.0768326,
+   "loss_usd_nearest": 16335921.468222698
+  },
+  "Jacobabad": {
+   "exposed_value_usd": 695787661.8317479,
+   "loss_usd_cell_mean": 39147648.79937152,
+   "loss_usd_nearest": 69384601.17172651
+  },
+  "Jamshoro": {
+   "exposed_value_usd": 1519659635.9124908,
+   "loss_usd_cell_mean": 49945320.798713945,
+   "loss_usd_nearest": 20980271.575994655
+  },
+  "Kashmore": {
+   "exposed_value_usd": 485699455.28995264,
+   "loss_usd_cell_mean": 10577903.223455446,
+   "loss_usd_nearest": 3902499.443125771
+  },
+  "Keamari": {
+   "exposed_value_usd": 28398078734.496983,
+   "loss_usd_cell_mean": 324987.0374317277,
+   "loss_usd_nearest": 0.0
+  },
+  "Khairpur": {
+   "exposed_value_usd": 2478649796.4240026,
+   "loss_usd_cell_mean": 54101476.24960893,
+   "loss_usd_nearest": 50710399.53694045
+  },
+  "Korangi": {
+   "exposed_value_usd": 27456789564.923172,
+   "loss_usd_cell_mean": 262531.29082106514,
+   "loss_usd_nearest": 0.0
+  },
+  "Larkana": {
+   "exposed_value_usd": 1674441971.1957378,
+   "loss_usd_cell_mean": 81176130.9246554,
+   "loss_usd_nearest": 46835895.224816486
+  },
+  "Malir": {
+   "exposed_value_usd": 12779298010.990492,
+   "loss_usd_cell_mean": 1185607.1504887613,
+   "loss_usd_nearest": 0.0
+  },
+  "Matiari": {
+   "exposed_value_usd": 847516842.1153067,
+   "loss_usd_cell_mean": 22975367.500417344,
+   "loss_usd_nearest": 5993974.032197655
+  },
+  "Mirpur Khas": {
+   "exposed_value_usd": 861984155.5799239,
+   "loss_usd_cell_mean": 8796360.73362543,
+   "loss_usd_nearest": 10109350.772525031
+  },
+  "Naushahro Feroze": {
+   "exposed_value_usd": 1238755546.6039078,
+   "loss_usd_cell_mean": 36728884.11986873,
+   "loss_usd_nearest": 28357241.896965176
+  },
+  "Qambar Shahdadkot": {
+   "exposed_value_usd": 390913339.8547268,
+   "loss_usd_cell_mean": 32154257.840148162,
+   "loss_usd_nearest": 33926276.7085014
+  },
+  "Sanghar": {
+   "exposed_value_usd": 1466261370.263976,
+   "loss_usd_cell_mean": 17015553.669784114,
+   "loss_usd_nearest": 74945072.11264023
+  },
+  "Shaheed Benazir Abad": {
+   "exposed_value_usd": 990776911.1586965,
+   "loss_usd_cell_mean": 21761952.676903725,
+   "loss_usd_nearest": 12724829.250200462
+  },
+  "Shikarpur": {
+   "exposed_value_usd": 1277714490.677663,
+   "loss_usd_cell_mean": 48011698.51235865,
+   "loss_usd_nearest": 87012868.73670734
+  },
+  "South Karachi": {
+   "exposed_value_usd": 25433148912.48223,
+   "loss_usd_cell_mean": 0.0,
+   "loss_usd_nearest": 0.0
+  },
+  "Sujawal": {
+   "exposed_value_usd": 145870088.26900363,
+   "loss_usd_cell_mean": 2582642.6028152546,
+   "loss_usd_nearest": 2729271.1687669996
+  },
+  "Sukkur": {
+   "exposed_value_usd": 2171354339.523174,
+   "loss_usd_cell_mean": 53572076.10484609,
+   "loss_usd_nearest": 55123830.98950183
+  },
+  "Tando Allahyar": {
+   "exposed_value_usd": 636172254.6344454,
+   "loss_usd_cell_mean": 5061015.875698427,
+   "loss_usd_nearest": 1309061.079123289
+  },
+  "Tando Muhammad Khan": {
+   "exposed_value_usd": 375556186.25892,
+   "loss_usd_cell_mean": 1873319.3061270611,
+   "loss_usd_nearest": 1610227.015557413
+  },
+  "Tharparkar": {
+   "exposed_value_usd": 125469556.31793466,
+   "loss_usd_cell_mean": 307202.6237801201,
+   "loss_usd_nearest": 16533.250227284407
+  },
+  "Thatta": {
+   "exposed_value_usd": 452734974.6590321,
+   "loss_usd_cell_mean": 2251023.789561431,
+   "loss_usd_nearest": 623137.8007808652
+  },
+  "Umer Kot": {
+   "exposed_value_usd": 154394764.61865065,
+   "loss_usd_cell_mean": 1545309.3793115267,
+   "loss_usd_nearest": 1388885.385170322
+  },
+  "West Karachi": {
+   "exposed_value_usd": 11032717390.923422,
+   "loss_usd_cell_mean": 13141.950280781417,
+   "loss_usd_nearest": 0.0
+  }
+ },
+ "litpop_points_sindh": 7216,
+ "total_loss_usd_cell_mean": 837376515.0853454,
+ "total_loss_usd_nearest": 576003727.8709389,
+ "total_exposed_value_sindh_usd": 220421127944.72473,
+ "impact_function": {
+  "intensity": [
+   0.0,
+   0.05,
+   0.5,
+   1.0,
+   1.5,
+   2.0,
+   3.0,
+   4.0,
+   5.0,
+   6.0,
+   12.0
+  ],
+  "mdd": [
+   0.0,
+   0.0,
+   0.327,
+   0.494,
+   0.617,
+   0.721,
+   0.87,
+   0.931,
+   0.984,
+   1.0,
+   1.0
+  ],
+  "name": "Flood Asia JRC Residential noPAA"
+ }
+}

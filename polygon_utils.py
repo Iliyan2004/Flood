@@ -98,6 +98,65 @@ def crop_dem_to_polygon(src_dem_path, geojson_geom_wgs84, out_ascii_path, target
         cellsize = out_transform.a
         xll = out_transform.c
         yll = out_transform.f + nrows * out_transform.e  # e is negative
+        # cells inside the polygon (rio_mask fills OUTSIDE with -9999; source voids keep the source's nodata, often NaN)
+        from rasterio.features import geometry_mask
+        inside = geometry_mask([geom_in_src_crs], (nrows, ncols), out_transform, invert=True)
+        src_nod = src.nodata
+    voids = inside & (~np.isfinite(data) | (data == -9999) | ((src_nod is not None) & np.isfinite(src_nod or 0) & (data == (src_nod if src_nod is not None else -1e30))))
+    fill_info = {"voids_filled": int(voids.sum())}
+    if voids.any():
+        # the primary DEM's own cells bordering a void are unreliable (interpolation/edge artefacts: measured on GEM 15 m,
+        # half of all >72-degree cells sit within 4 cells of a void), so a 4-cell band around each void is refilled too
+        from scipy import ndimage as _nd
+        band = inside & _nd.binary_dilation(voids, iterations=4) & ~voids
+        fill_info["edge_band_cells"] = int(band.sum())
+        voids = voids | band
+        # 1) the 30 m SRTM where the primary DEM (e.g. GEM 15 m) has holes over glaciers / steep terrain
+        try:
+            import data_paths
+            from rasterio.warp import reproject, Resampling
+            alt = data_paths.get("PAKISTAN_DEM_SRTM30")
+            if alt and os.path.abspath(alt) != os.path.abspath(src_dem_path) and os.path.exists(alt):
+                tmp = np.full((nrows, ncols), np.nan, np.float64)
+                with rasterio.open(alt) as a:
+                    reproject(rasterio.band(a, 1), tmp, src_nodata=a.nodata, dst_nodata=np.nan, dst_transform=out_transform,
+                              dst_crs=src_crs, resampling=Resampling.bilinear)
+                ok = voids & np.isfinite(tmp) & (tmp > -500)
+                # Delta-surface fill (Grohman, Kroenung & Strebeck 2006, PE&RS 72:3): the primary DEM and SRTM differ by
+                # tens to hundreds of metres around glacier voids (bare-earth DTM vs ice-surface DSM); pasting raw SRTM left
+                # cliffs at every seam that made the solver create water. The difference (primary - SRTM) measured on the
+                # void edges is spread smoothly across each void and added to SRTM, so the fill meets the primary DEM.
+                from scipy import ndimage
+                good = inside & np.isfinite(data) & (data != -9999) & np.isfinite(tmp)
+                edge = good & ndimage.binary_dilation(voids, iterations=2)
+                if edge.sum() >= 3:
+                    diff = np.where(edge, data - tmp, np.nan)
+                    _, (ir, ic) = ndimage.distance_transform_edt(~edge, return_indices=True)
+                    dfill = diff[ir, ic]
+                    # smooth the nearest-edge delta inside voids (normalised Gaussian over edge samples)
+                    sig = max(3.0, 300.0 / max(cellsize, 1.0))
+                    num = ndimage.gaussian_filter(np.where(edge, diff, 0.0), sig)
+                    den = ndimage.gaussian_filter(edge.astype(float), sig)
+                    dsm = np.where(den > 1e-3, num / np.maximum(den, 1e-9), dfill)
+                    delta = np.where(np.isfinite(dsm), dsm, dfill)
+                    fill_info["delta_median_m"] = round(float(np.nanmedian(diff[edge])), 2)
+                else:
+                    delta = np.zeros_like(tmp)
+                data[ok] = tmp[ok] + delta[ok]; voids &= ~ok
+                fill_info["filled_from_srtm30"] = int(ok.sum())
+        except Exception as e:
+            fill_info["srtm_fill_error"] = str(e)[:200]
+        # 2) anything left: nearest valid elevation
+        if voids.any():
+            from scipy import ndimage
+            good = inside & np.isfinite(data) & (data != -9999)
+            if good.any():
+                _, (ir, ic) = ndimage.distance_transform_edt(~good, return_indices=True)
+                data[voids] = data[ir[voids], ic[voids]]
+                fill_info["filled_nearest"] = int(voids.sum())
+    data[~inside | ~np.isfinite(data)] = -9999
+    if fill_info["voids_filled"]:
+        print(f"[dem] filled {fill_info} void cells inside the area", flush=True)
 
     active_cells = int((data != -9999).sum())
 

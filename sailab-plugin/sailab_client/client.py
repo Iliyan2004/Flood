@@ -62,6 +62,36 @@ class FloodResult:
         return ((self.summary.get("infra_risk") or {}).get("roads") or {}).get("road_detail") or {}
 
     @property
+    def people_exposed(self) -> Optional[int]:
+        """People (WorldPop 2025) in cells with peak depth over 0.15 m, outside normal river/lake water."""
+        return (self.summary.get("people_exposed") or {}).get("population_exposed")
+
+    @property
+    def flooded_area_excl_normal_water_km2(self) -> Optional[float]:
+        """Flooded area minus permanent water (JRC Global Surface Water)."""
+        return (self.summary.get("permanent_water") or {}).get("flooded_km2_excl_permanent_water")
+
+    @property
+    def water_balance_ratio(self) -> Optional[float]:
+        """Peak stored water / water put in. Above 1.25 the solver created water and the result is unreliable."""
+        return self.summary.get("water_balance_ratio")
+
+    @property
+    def reliable(self) -> bool:
+        """False when the server flagged the run (water created by the solver)."""
+        return not self.summary.get("water_balance_warning")
+
+    @property
+    def national_susceptibility_agreement(self) -> dict:
+        """Share of this run's flooded cells in each class of the national 30 m susceptibility map (Waleed & Sajjad 2025)."""
+        return (self.summary.get("fsm_pk_agreement") or {}).get("by_class") or {}
+
+    @property
+    def crop_biomass_t(self) -> Optional[float]:
+        """FAO WaPOR annual biomass (t) in flooded cropland: an upper bound on the standing crop."""
+        return (self.summary.get("crop_biomass_exposed") or {}).get("biomass_t_per_yr_in_flooded_cropland")
+
+    @property
     def report_url(self) -> str:
         return f"{self.base_url}/runs/{self.run_id}/report.html"
 
@@ -186,6 +216,28 @@ class SailabClient:
     def glof_discharge(self, **body) -> dict:
         """Peak discharge of a glacial-lake outburst: pass lake_key="shishper_2022", volume_m3=..., hydrolakes_id=..., or pmd_lake_id=..."""
         return self.post("/glof/discharge", body)
+
+    def observed_gfm(self, run_id: str, start: str, end: str, **params) -> dict:
+        """Score a finished run against Copernicus GFM Sentinel-1 flood maps for dates start..end (YYYY-MM-DD)."""
+        return self.post(f"/runs/{run_id}/observed-gfm", json={"start": start, "end": end, **params}, timeout=600)
+
+    def flood_history(self, geometry: dict, **params) -> dict:
+        """Recorded flood events (DFO) and satellite-observed flooding per monsoon (GFM) at an area."""
+        return self.post("/area/flood-history", json={"geometry": geometry, **params}, timeout=600)
+
+    def outburst_hydrograph(self, volume_m3: float, peak_m3s: float, breach_height_m: Optional[float] = None) -> dict:
+        """Volume-conserving lake-outburst hydrograph; pass it as an inflow with edge='P', lon, lat, series to run_flood."""
+        return self.post("/glof/outburst-hydrograph", json={"volume_m3": volume_m3, "peak_m3s": peak_m3s,
+                                                            "breach_height_m": breach_height_m})
+
+    def groundwater(self, geometry: dict) -> dict:
+        return self.post("/area/groundwater", json={"geometry": geometry}, timeout=600)
+
+    def water_quality(self, geometry: dict, days: int = 90) -> dict:
+        return self.post("/area/water-quality", json={"geometry": geometry, "days": days}, timeout=900)
+
+    def national_susceptibility(self, geometry: dict) -> dict:
+        return self.post("/area/susceptibility-national", json={"geometry": geometry}, timeout=300)
 
     def rainfall_idf(self, geometry: dict, **params) -> dict:
         return self.post("/area/idf-curve", {"geometry": geometry, **params})
