@@ -236,6 +236,11 @@ class SailabClient:
     def water_quality(self, geometry: dict, days: int = 90) -> dict:
         return self.post("/area/water-quality", json={"geometry": geometry, "days": days}, timeout=900)
 
+    def s1_flood(self, geometry: dict, event_date: str, pre_days: int = 30, post_days: int = 12) -> dict:
+        """Own Sentinel-1 before/after radar flood map for an area and event date (km2, dates, PNG overlay)."""
+        return self.post("/area/s1-flood", json={"geometry": geometry, "event_date": event_date,
+                                                 "pre_days": pre_days, "post_days": post_days}, timeout=900)
+
     def national_susceptibility(self, geometry: dict) -> dict:
         return self.post("/area/susceptibility-national", json={"geometry": geometry}, timeout=300)
 

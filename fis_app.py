@@ -1168,6 +1168,11 @@ body.view-hidden #viewShowBtn {{ display:block; }}
           <button class="secondary" onclick="loadFloodHistory()">Show past floods</button>
           <button class="secondary" onclick="loadWaterQuality()" title="Sentinel-2 chlorophyll and turbidity indices for lakes, reservoirs and rivers in this area (last 90 days)">Water quality</button>
           <div id="wqBox"></div>
+          <h4 style="margin-top:14px">Radar flood map (Sentinel-1, our own method)</h4>
+          <p class="note">Maps water that appeared after a date by comparing radar images before and after it. Independent of GFM.</p>
+          <label>Event date <input type="date" id="s1Date" value="2022-08-26"></label>
+          <button onclick="loadS1Flood()">Map flood from radar</button>
+          <div id="s1Box"></div>
           <button class="secondary" onclick="loadGroundwater()" title="GRACE satellite water storage and groundwater trend for this region (2002-now)">Groundwater trend</button>
           <div id="gwBox"></div>
           <button class="secondary" onclick="loadNationalSusceptibility()" title="30 m national flood susceptibility map (Waleed & Sajjad 2025, LightGBM)">National susceptibility map</button>
@@ -4266,6 +4271,23 @@ function compareGfm() {{
         '<tr><td>Sentinel-1 scenes used</td><td>' + d.gfm.n_scenes + '</td></tr><tr><td>Area the radar could judge</td><td>' + Math.round(100 * d.scored_fraction_of_area) + '%</td></tr></table>' +
         '<p class="note">Observed: Copernicus GFM maximum flood extent in the dates; normal water, radar-blind areas and unobserved cells are not scored.' + (d.warning ? ' <b>' + d.warning + '</b>' : '') + '</p>';
     }}).catch(err => {{ box.innerHTML = '<p class="note">Failed: ' + err + '</p>'; }});
+}}
+
+function loadS1Flood() {{
+  const box = document.getElementById('s1Box');
+  if (!currentGeoJSON) {{ box.innerHTML = '<p class="note">Draw or choose an area first.</p>'; return; }}
+  box.innerHTML = '<p class="note">Reading Sentinel-1 scenes before and after the date (about 1-3 min)...</p>';
+  fetch('/area/s1-flood', {{method:'POST', headers:{{'Content-Type':'application/json'}}, body: JSON.stringify({{geometry: currentGeoJSON, event_date: document.getElementById('s1Date').value}})}})
+    .then(r => r.json()).then(d => {{
+      if (d.error) {{ box.innerHTML = '<p class="note">' + d.error + '</p>'; return; }}
+      const url = 'data:image/png;base64,' + d.overlay_png_b64;
+      if (map.getSource('s1fl')) map.getSource('s1fl').updateImage({{url, coordinates: d.corners_wgs84}});
+      else {{ map.addSource('s1fl', {{type: 'image', url, coordinates: d.corners_wgs84}}); map.addLayer({{id: 's1fl', type: 'raster', source: 's1fl'}}); }}
+      box.innerHTML = '<table class="kv"><tr><td>Newly flooded</td><td>' + d.flooded_km2 + ' km&sup2; of ' + d.area_km2 + '</td></tr>' +
+        '<tr><td>Scenes before / after</td><td>' + d.n_pre_scenes + ' / ' + d.n_post_scenes + '</td></tr>' +
+        '<tr><td>After-event dates</td><td>' + d.post_dates.join(', ') + '</td></tr><tr><td>Water threshold</td><td>' + d.threshold_db + ' dB</td></tr></table>' +
+        '<p class="note">Bright blue = new flood water, dark blue = permanent water. ' + d.caution + '</p>';
+    }}).catch(e => {{ box.innerHTML = '<p class="note">Failed: ' + e + '</p>'; }});
 }}
 
 function loadWaterQuality() {{
@@ -8391,6 +8413,20 @@ def area_groundwater():
         return jsonify(grace_utils.assess(body["geometry"]))
     except Exception as e:
         return jsonify({"error": f"could not compute water storage: {e}"}), 400
+
+
+@app.route("/area/s1-flood", methods=["POST"])
+def area_s1_flood():
+    """Our own Sentinel-1 before/after flood map for the drawn area and an event date (independent of GFM)."""
+    import s1_flood_utils as s1
+    body = request.get_json(silent=True) or {}
+    if not body.get("geometry") or not body.get("event_date"):
+        return jsonify({"error": "give geometry and event_date (YYYY-MM-DD)"}), 400
+    try:
+        r = s1.for_geometry(body["geometry"], body["event_date"], int(body.get("pre_days", 30)), int(body.get("post_days", 12)))
+        return jsonify(r), (404 if r.get("error") else 200)
+    except Exception as e:
+        return jsonify({"error": f"could not read Sentinel-1: {e}"}), 400
 
 
 @app.route("/area/water-quality", methods=["POST"])
