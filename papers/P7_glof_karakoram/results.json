@@ -1,0 +1,135 @@
+{
+ "popov_validation": {
+  "all": {
+   "n": 32,
+   "ratio_p10": 0.30206756061023665,
+   "ratio_p25": 0.4329450873587215,
+   "ratio_median": 2.1172682836572183,
+   "ratio_p75": 11.344703400401961,
+   "ratio_p90": 53.50410675771826
+  },
+  "by_type": {
+   "Ice dammed": {
+    "n": 5,
+    "ratio_p10": 7.677942272486401,
+    "ratio_p25": 10.523054510215205,
+    "ratio_median": 17.40074943318783,
+    "ratio_p75": 49.48809348279788,
+    "ratio_p90": 81.3128763420051
+   },
+   "Moraine dammed": {
+    "n": 16,
+    "ratio_p10": 0.10897589104113672,
+    "ratio_p25": 0.3268760332163158,
+    "ratio_median": 1.0497085087282791,
+    "ratio_p75": 2.262013259773963,
+    "ratio_p90": 14.320221257017334
+   },
+   "Supraglacial": {
+    "n": 11,
+    "ratio_p10": 0.35689423444280927,
+    "ratio_p25": 0.7857316479928618,
+    "ratio_median": 2.8294121194709274,
+    "ratio_p75": 11.73674778812434,
+    "ratio_p90": 53.950330454931624
+   }
+  }
+ },
+ "catalogue": {
+  "total_events": 774,
+  "pakistan_events": 151,
+  "pakistan_since_2000": 47,
+  "pakistan_with_volume": 9,
+  "pakistan_with_peak_discharge": 3
+ },
+ "shishper_hydrograph": {
+  "duration_hr": 5.7959,
+  "time_to_peak_hr": 1.932,
+  "volume_check_m3": 38987000,
+  "rise_basis": "0.33 of the duration (assumed)"
+ },
+ "shishper_tests": {
+  "event": "Shishper 2022 preset: 38.987e6 m3, peak 3737 m3/s, triangular volume-conserving hydrograph",
+  "rows": [
+   {
+    "case": "Lake point on glacier tongue, 1 cell, GEM15 with holes, ACC (CUDA)",
+    "ratio": "1.10 (trapped against holes)",
+    "outcome": "invalid: 0.42 km2, water stopped at a terrain hole"
+   },
+   {
+    "case": "Lake point, 25 cells, GEM15 holes filled from raw SRTM, ACC (CUDA)",
+    "ratio": "~200x by 7.8 h",
+    "outcome": "invalid: solver created water"
+   },
+   {
+    "case": "Same, ACC on CPU / CFL 0.3 / theta 0.8",
+    "ratio": "120-180x at 2 h",
+    "outcome": "invalid in every variant"
+   },
+   {
+    "case": "Lake point, SRTM 30 m only, ACC",
+    "ratio": "45x at 1 h (stable for 30 min)",
+    "outcome": "invalid"
+   },
+   {
+    "case": "Lake point, SRTM 30 m, DG2",
+    "ratio": "1.00 at 42 min, then timestep collapsed to 2e-4 s",
+    "outcome": "accurate but stalls"
+   },
+   {
+    "case": "Valley floor (Hassanabad), SRTM 30 m, ACC",
+    "ratio": "1.00 at 2 h",
+    "outcome": "valid: 1.14 km2"
+   },
+   {
+    "case": "Valley floor (Hassanabad), GEM15 delta-filled, ACC, full app run",
+    "ratio": "1.08 (peak stored / released)",
+    "outcome": "valid: 2.06 km2, 125 people, 1 building severe"
+   }
+  ]
+ },
+ "pakistan": {
+  "n": 151,
+  "by_decade": {
+   "1660": 1,
+   "1830": 1,
+   "1840": 1,
+   "1850": 1,
+   "1860": 4,
+   "1870": 1,
+   "1880": 2,
+   "1890": 11,
+   "1900": 18,
+   "1910": 10,
+   "1920": 7,
+   "1940": 2,
+   "1950": 6,
+   "1960": 5,
+   "1970": 14,
+   "1980": 6,
+   "1990": 11,
+   "2000": 18,
+   "2010": 17,
+   "2020": 12
+  },
+  "by_type": {
+   "Ice dammed": 76,
+   "Supraglacial": 29,
+   "Unknown": 20,
+   "Moraine dammed": 17,
+   "Water pocket": 5,
+   "Landslide dammed": 3,
+   "Thermokarst": 1
+  },
+  "by_mechanism": {
+   "Unknown": 104,
+   "Subglacial tunnel": 42,
+   "Supraglacial lake drainage": 3,
+   "Subglacial tunnel, overtopping": 1,
+   "Moraine collapse": 1
+  },
+  "lives_total": 11.0,
+  "first_year": 1661.0,
+  "last_year": 2025.0
+ }
+}

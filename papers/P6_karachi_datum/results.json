@@ -1,0 +1,303 @@
+{
+ "gauge": {
+  "hours": 86547,
+  "missing": 541,
+  "start": "2007-01-31T10",
+  "end": "2016-12-15T12",
+  "msl_above_zero_m": 1.8488,
+  "mean_daily_range_m": 2.295,
+  "observed_max_above_msl_m": 1.791,
+  "annual_max": {
+   "2007": 3.493,
+   "2008": 3.637,
+   "2009": 3.416,
+   "2010": 3.538,
+   "2011": 3.488,
+   "2012": 3.45,
+   "2013": 3.493,
+   "2014": 3.64,
+   "2015": 3.496,
+   "2016": 3.536
+  }
+ },
+ "holdout": {
+  "rmse_m": 0.1182,
+  "corr": 0.9873,
+  "n_hours": 17508,
+  "from": "2014-12-16T00"
+ },
+ "amplitudes_m": {
+  "M2": 0.809,
+  "K1": 0.394,
+  "S2": 0.313,
+  "O1": 0.196,
+  "N2": 0.194,
+  "P1": 0.118,
+  "K2": 0.083,
+  "SSA": 0.041,
+  "Q1": 0.041,
+  "NU2": 0.039,
+  "SA": 0.037,
+  "2N2": 0.029,
+  "J1": 0.026,
+  "MU2": 0.022,
+  "T2": 0.021,
+  "L2": 0.02,
+  "OO1": 0.017,
+  "M6": 0.014,
+  "M4": 0.012,
+  "MN4": 0.009,
+  "MS4": 0.009,
+  "MM": 0.006,
+  "MF": 0.004
+ },
+ "return_levels": {
+  "khan_as_published_gauge_zero": {
+   "50": 3.73,
+   "100": 3.76,
+   "1000": 3.92
+  },
+  "khan_above_msl": {
+   "50": 1.881,
+   "100": 1.911,
+   "1000": 2.071
+  },
+  "gtsm": {
+   "2": 1.6810162081528623,
+   "5": 1.7193583389456173,
+   "10": 1.7414864994549493,
+   "25": 1.763877833297876,
+   "50": 1.7768004074754158,
+   "100": 1.787050896671957
+  },
+  "gtsm_station": "{'station_index': 16942, 'lon': 67.017, 'lat': 24.771, 'distance_km': 3.7, 'levels': {2: 1.6810162081528623, 5: 1.7193583389456173, 10: 1.7414864994549493, 25: 1.763877833297876, 50: 1.776800407475415"
+ },
+ "karachi_box": {
+  "bbox": [
+   66.95,
+   24.78,
+   67.2,
+   24.92
+  ],
+  "cellsize_m": 29.1596680390951,
+  "valid_km2": 391.9,
+  "library": [
+   {
+    "level_m": 0.0,
+    "area_km2": 47.923,
+    "max_depth_m": 0.94,
+    "mean_depth_m": 0.0,
+    "volume_m3": 1215.9
+   },
+   {
+    "level_m": 0.25,
+    "area_km2": 48.0505,
+    "max_depth_m": 1.19,
+    "mean_depth_m": 0.25,
+    "volume_m3": 11998550.7
+   },
+   {
+    "level_m": 0.5,
+    "area_km2": 48.167,
+    "max_depth_m": 1.44,
+    "mean_depth_m": 0.499,
+    "volume_m3": 24021538.6
+   },
+   {
+    "level_m": 0.75,
+    "area_km2": 48.6653,
+    "max_depth_m": 1.69,
+    "mean_depth_m": 0.742,
+    "volume_m3": 36132021.0
+   },
+   {
+    "level_m": 1.0,
+    "area_km2": 49.3872,
+    "max_depth_m": 1.94,
+    "mean_depth_m": 0.98,
+    "volume_m3": 48402323.1
+   },
+   {
+    "level_m": 1.25,
+    "area_km2": 51.1456,
+    "max_depth_m": 2.19,
+    "mean_depth_m": 1.192,
+    "volume_m3": 60977376.4
+   },
+   {
+    "level_m": 1.5,
+    "area_km2": 53.3929,
+    "max_depth_m": 2.44,
+    "mean_depth_m": 1.386,
+    "volume_m3": 74018718.1
+   },
+   {
+    "level_m": 1.75,
+    "area_km2": 58.1307,
+    "max_depth_m": 2.69,
+    "mean_depth_m": 1.51,
+    "volume_m3": 87799358.3
+   },
+   {
+    "level_m": 2.0,
+    "area_km2": 66.7092,
+    "max_depth_m": 2.94,
+    "mean_depth_m": 1.551,
+    "volume_m3": 103437907.8
+   },
+   {
+    "level_m": 2.25,
+    "area_km2": 73.4622,
+    "max_depth_m": 3.19,
+    "mean_depth_m": 1.648,
+    "volume_m3": 121069536.8
+   },
+   {
+    "level_m": 2.5,
+    "area_km2": 82.1377,
+    "max_depth_m": 3.44,
+    "mean_depth_m": 1.708,
+    "volume_m3": 140266823.4
+   },
+   {
+    "level_m": 2.75,
+    "area_km2": 89.3149,
+    "max_depth_m": 3.69,
+    "mean_depth_m": 1.811,
+    "volume_m3": 161769329.5
+   },
+   {
+    "level_m": 3.0,
+    "area_km2": 96.4344,
+    "max_depth_m": 3.94,
+    "mean_depth_m": 1.919,
+    "volume_m3": 185030550.6
+   },
+   {
+    "level_m": 3.25,
+    "area_km2": 104.2791,
+    "max_depth_m": 4.19,
+    "mean_depth_m": 2.018,
+    "volume_m3": 210425939.2
+   },
+   {
+    "level_m": 3.5,
+    "area_km2": 112.9945,
+    "max_depth_m": 4.44,
+    "mean_depth_m": 2.107,
+    "volume_m3": 238097195.5
+   },
+   {
+    "level_m": 3.75,
+    "area_km2": 119.9643,
+    "max_depth_m": 4.69,
+    "mean_depth_m": 2.228,
+    "volume_m3": 267269130.4
+   },
+   {
+    "level_m": 4.0,
+    "area_km2": 126.0932,
+    "max_depth_m": 4.94,
+    "mean_depth_m": 2.365,
+    "volume_m3": 298189764.0
+   },
+   {
+    "level_m": 4.25,
+    "area_km2": 131.1584,
+    "max_depth_m": 5.19,
+    "mean_depth_m": 2.519,
+    "volume_m3": 330400579.5
+   },
+   {
+    "level_m": 4.5,
+    "area_km2": 135.6105,
+    "max_depth_m": 5.44,
+    "mean_depth_m": 2.682,
+    "volume_m3": 363773549.1
+   },
+   {
+    "level_m": 4.75,
+    "area_km2": 139.9478,
+    "max_depth_m": 5.69,
+    "mean_depth_m": 2.846,
+    "volume_m3": 398288818.8
+   },
+   {
+    "level_m": 5.0,
+    "area_km2": 145.9185,
+    "max_depth_m": 5.94,
+    "mean_depth_m": 2.976,
+    "volume_m3": 434277711.1
+   },
+   {
+    "level_m": 5.25,
+    "area_km2": 150.2821,
+    "max_depth_m": 6.19,
+    "mean_depth_m": 3.136,
+    "volume_m3": 471334061.3
+   },
+   {
+    "level_m": 5.5,
+    "area_km2": 154.128,
+    "max_depth_m": 6.44,
+    "mean_depth_m": 3.305,
+    "volume_m3": 509416434.8
+   },
+   {
+    "level_m": 5.75,
+    "area_km2": 157.3565,
+    "max_depth_m": 6.69,
+    "mean_depth_m": 3.485,
+    "volume_m3": 548388386.3
+   },
+   {
+    "level_m": 6.0,
+    "area_km2": 160.5349,
+    "max_depth_m": 6.94,
+    "mean_depth_m": 3.664,
+    "volume_m3": 588187326.2
+   }
+  ],
+  "areas_at_marks": {
+   "Khan 100 yr, gauge datum (wrong, 3.76 m)": 120.20945599999999,
+   "Khan 100 yr, MSL (1.91 m)": 63.655254,
+   "GTSM 100 yr (1.79 m)": 59.40206446840153
+  }
+ },
+ "tide_surge": {
+  "spring_high": {
+   "source_window": {
+    "peak_day_index": 10403,
+    "peak_surge_m": 0.6,
+    "window_surge_m": [
+     0.265,
+     0.405,
+     0.6,
+     0.428,
+     0.275
+    ],
+    "window_days": 5
+   },
+   "tide_at_surge_peak_m": 1.604,
+   "surge_peak_used_m": 0.307,
+   "phase": "spring_high"
+  },
+  "low": {
+   "source_window": {
+    "peak_day_index": 10403,
+    "peak_surge_m": 0.6,
+    "window_surge_m": [
+     0.265,
+     0.405,
+     0.6,
+     0.428,
+     0.275
+    ],
+    "window_days": 5
+   },
+   "tide_at_surge_peak_m": -0.871,
+   "surge_peak_used_m": 0.72,
+   "phase": "low"
+  }
+ }
+}

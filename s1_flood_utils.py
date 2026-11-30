@@ -90,10 +90,14 @@ def classify(pre, post, perm_water=None, steep=None):
     return flooded, seen, thr, thr_raw
 
 
-def flood_map(transform, shape, crs, bbox_wgs84, event_date, pre_days=30, post_days=12, perm_water=None, steep=None):
+def flood_map(transform, shape, crs, bbox_wgs84, event_date, pre_days=30, post_days=12, perm_water=None, steep=None,
+              pre_window=None, post_window=None):
+    """pre_window / post_window: optional explicit (start, end) ISO dates overriding the event_date-based windows."""
     d = dt.date.fromisoformat(str(event_date))
-    pre_sc = search(bbox_wgs84, (d - dt.timedelta(days=pre_days)).isoformat(), (d - dt.timedelta(days=1)).isoformat())
-    post_sc = search(bbox_wgs84, d.isoformat(), (d + dt.timedelta(days=post_days)).isoformat())
+    pw = pre_window or ((d - dt.timedelta(days=pre_days)).isoformat(), (d - dt.timedelta(days=1)).isoformat())
+    qw = post_window or (d.isoformat(), (d + dt.timedelta(days=post_days)).isoformat())
+    pre_sc = search(bbox_wgs84, *pw)
+    post_sc = search(bbox_wgs84, *qw)
     if not pre_sc or not post_sc:
         return {"error": f"no Sentinel-1 scenes {'before' if not pre_sc else 'after'} the date for this area; widen the window",
                 "n_pre": len(pre_sc), "n_post": len(post_sc)}
