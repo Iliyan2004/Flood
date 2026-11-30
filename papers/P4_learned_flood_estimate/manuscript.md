@@ -4,8 +4,7 @@
 **Target journal:** Environmental Modelling & Software; alternative: Journal of Hydrology, Water Resources Research (technical note)
 **Authors:** 
 **Status:** Draft v1, 30 Nov 2026.
-- **Results:** `surrogate/pilot2_report.json` (233 training and 70 held-out windows). `results.json` and figures are produced by `make_figures.py`.
-- **In progress:** a larger training set (target 500 samples; 388 at writing). Re-run `train_eval2.py` and then `make_figures.py <new report>` to update every number.
+- **Results:** `surrogate/pilot2_report.json` (470 samples: 356 training and 114 held-out windows; the earlier 303-sample result is kept as `pilot2_report_303samples.json`). `results.json` and figures are produced by `make_figures.py`.
 
 ---
 
@@ -13,18 +12,18 @@
 
 Instant flood screening tools usually rely on terrain indices such as Height Above Nearest Drainage (HAND), combined with a rating curve or depression filling. These are fast but ignore roughness, infiltration and the dynamics of a storm. We trained a small U-Net (844,449 parameters, 10 input channels) to emulate the maximum depth computed by a GPU 2D solver (LISFLOOD-FP ACC). Samples were 128 × 128 windows of 29 m SRTM terrain across Pakistan, drawn by Latin hypercube over location, rain intensity (8–120 mm h⁻¹), duration (1–6 h), Manning's n (0.02–0.15) and infiltration (0–20 mm h⁻¹).
 
-The emulator was evaluated on 70 windows from whole 58 km blocks of terrain never seen in training. It was compared with SAILAB's terrain-based Instant estimate (a HAND channel flood plus depression ponding).
+The emulator was evaluated on 114 windows from whole 58 km blocks of terrain never seen in training. It was compared with SAILAB's terrain-based Instant estimate (a HAND channel flood plus depression ponding).
 
 | Metric (mean) | U-Net | Instant |
 |---|---|---|
-| CSI (5 cm cut-off) | 0.435 | 0.341 |
-| POD | 0.723 | 0.683 |
-| FAR | 0.496 | 0.560 |
-| Depth error where either is wet | 0.146 m | 1.556 m |
+| CSI (5 cm cut-off) | 0.461 | 0.334 |
+| POD | 0.711 | 0.691 |
+| FAR | 0.463 | 0.563 |
+| Depth error where either is wet (median) | 0.074 m | 1.257 m |
 
-- **CSI gain:** +0.094, 95% bootstrap interval +0.067 to +0.120. The U-Net was better on 79% of windows.
-- **Where it gains:** almost entirely in windows with more flooding: +0.175 in the wetter half, against +0.013 in the drier half (median truth flooded share 6.3%).
-- **Area bias:** both methods overstate flooded area. The U-Net's mean ratio is 1.92 (median 1.44), against 3.05 (1.57) for Instant.
+- **CSI gain:** +0.127, 95% bootstrap interval +0.102 to +0.153. The U-Net was better on 85% of windows.
+- **Where it gains:** almost entirely in windows with more flooding: +0.213 in the wetter half, against +0.042 in the drier half (median truth flooded share 6.6%).
+- **Area bias:** both methods overstate flooded area. The U-Net's mean ratio is 1.44 (median 1.34), against 3.14 (1.85) for Instant.
 
 Inference covers a 49 km² area in about 6 s, through tiled prediction with Hann blending. The emulator is useful as an optional "beta" layer, but it does not replace a physical run, and it carries no buildings or river inflow.
 
@@ -63,7 +62,7 @@ If a design window was unusable (NODATA, sea), the nearest usable window within 
 - **Speed:** 1–2 min per sample on a lightly loaded machine, about 20 min when the GPU is shared.
 
 ### 2.3 Split
-Training and test are split by whole 58 km terrain blocks (a deterministic hash of the block index; one block in four held out). Held-out terrain is therefore never seen in training, not even as neighbouring windows. Round 2: 303 samples, 233 training and 70 held out.
+Training and test are split by whole 58 km terrain blocks (a deterministic hash of the block index; one block in four held out). Held-out terrain is therefore never seen in training, not even as neighbouring windows. Final set: 470 samples, 356 training and 114 held out (an earlier round with 303 samples, 233/70, gave CSI 0.435 against 0.341).
 
 ---
 
@@ -111,27 +110,27 @@ The CSI gain was bootstrapped over windows (95% interval). As baseline we used S
 ## 5 Results
 
 ### 5.1 Skill on unseen terrain
-**Table 1.** Mean / median over 70 held-out windows.
+**Table 1.** Mean / median over 114 held-out windows.
 
 | Metric | U-Net | Instant (HAND + ponding) |
 |---|---|---|
-| CSI | **0.435** / 0.436 | 0.341 / 0.352 |
-| POD | **0.723** / 0.742 | 0.683 / 0.684 |
-| FAR | **0.496** / 0.492 | 0.560 / 0.556 |
-| Flooded-area ratio (1 = exact) | **1.92** / 1.44 | 3.05 / 1.57 |
-| Depth MAE where either is wet (m) | **0.146** / 0.078 | 1.556 / 1.257 |
+| CSI | **0.461** / 0.450 | 0.334 / 0.349 |
+| POD | **0.711** / 0.742 | 0.691 / 0.729 |
+| FAR | **0.463** / 0.442 | 0.563 / 0.572 |
+| Flooded-area ratio (1 = exact) | **1.44** / 1.34 | 3.14 / 1.85 |
+| Depth MAE where either is wet (m) | **0.342** / 0.074 | 1.743 / 1.257 |
 
-CSI gain +0.094 (95% CI +0.067 to +0.120); the U-Net is better on 78.6% of windows (Fig. 1).
+CSI gain +0.127 (95% CI +0.102 to +0.153); the U-Net is better on 85.1% of windows (Fig. 1). The mean depth error of the U-Net (0.342 m) is dominated by two mostly flooded windows (82% and 73% wet) with errors of about 14 m; without them it is about 0.10 m, and the 90th percentile is 0.18 m.
 
 ### 5.2 Where the gain comes from
-- **By flood size:** split at the median truth flooded share (6.3%), the gain is +0.175 in the wetter half and +0.013 in the drier half (Fig. 2). In windows with little flooding, both methods mostly mark a few channel cells and score similarly. Where floods spread, the U-Net reproduces the effect of roughness and infiltration on extent, which the terrain index cannot.
-- **Depth:** depth error is ten times smaller, because HAND rating-curve depths in steep channels are unconstrained (they reach many metres).
+- **By flood size:** split at the median truth flooded share (6.6%), the gain is +0.213 in the wetter half and +0.042 in the drier half (Fig. 2). In windows with little flooding, both methods mostly mark a few channel cells and score similarly. Where floods spread, the U-Net reproduces the effect of roughness and infiltration on extent, which the terrain index cannot.
+- **Depth:** typical (median) depth error is 17 times smaller (0.074 against 1.257 m), because HAND rating-curve depths in steep channels are unconstrained (they reach many metres).
 
 ### 5.3 Area bias
-Both methods overstate flooded area (Fig. 3). The U-Net's median ratio is 1.44, its mean 1.92 (inflated by windows with very little true flooding). Instant's are 1.57 and 3.05.
+Both methods overstate flooded area (Fig. 3). The U-Net's median ratio is 1.34, its mean 1.44. Instant's are 1.85 and 3.14.
 
 ### 5.4 Inputs and ranges sampled
-Held-out windows cover rain intensities of 8.1–108.1 mm h⁻¹ and durations of 1.0–6.0 h.
+Held-out windows cover rain intensities of 8.1–117.2 mm h⁻¹ and durations of 1.0–6.0 h.
 
 ---
 
@@ -144,14 +143,13 @@ Held-out windows cover rain intensities of 8.1–108.1 mm h⁻¹ and durations o
    - its truth is the solver, not observed floods. On real floods it inherits the solver's errors (see the companion multi-model study, where rain-only simulations showed no skill against an observed flood).
 3. **Overstated extent.** Both instant methods overstate. This should be stated to users, as SAILAB does, and the extent treated as an upper estimate.
 4. **Next steps:**
-   - the 500-sample retrain;
    - adding buildings as an input channel;
    - evaluating against observed flood maps (e.g. Copernicus GFM extents), not only against the solver.
 
 ## 7 Conclusions
 On unseen Pakistani terrain, an 844,449-parameter U-Net emulating a GPU flood solver beat a HAND-plus-ponding screening estimate:
-- CSI 0.435 against 0.341 (+0.094, 95% CI 0.067–0.120), better on 79% of windows;
-- depth error 0.15 m against 1.56 m;
+- CSI 0.461 against 0.334 (+0.127, 95% CI 0.102–0.153), better on 85% of windows;
+- median depth error 0.07 m against 1.26 m;
 - the gain concentrated in larger floods.
 
 It runs in seconds and serves as an optional screening layer. It does not replace a physical run.
