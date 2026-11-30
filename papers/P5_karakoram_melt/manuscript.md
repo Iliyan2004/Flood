@@ -2,7 +2,7 @@
 
 **Short title:** Karakoram melt model: GloFAS checks and a gauge test
 **Target journal:** Journal of Hydrology: Regional Studies; alternative: Hydrology and Earth System Sciences
-**Authors:** [to be supplied]
+**Authors:** 
 **Status:** Draft v1, 30 Nov 2026.
 - **Gauge test:** run on 30 Nov 2026 (`work/run_grdc.py` → `work/grdc_result.json`).
 - **GloFAS calibration experiments:** run in October 2026 with `calibrate_melt_basin.py` (numbers from the project's run records).

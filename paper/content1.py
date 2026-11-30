@@ -42,9 +42,7 @@ def front(R):
         f"buildings, roads, risk, loss and a 3D scene, took {min(v[0] for v in S.E2E.values())}–{max(v[0] for v in S.E2E.values())} s.{extra}")
     return f"""
 <h1 class="title">SAILAB: A GPU-Accelerated Platform that Unifies Flood Simulation, Damage Quantification, Mitigation Testing and Automated Monitoring for Pakistan</h1>
-<p class="authors">Iliyan Javed Hirani<sup>1,*</sup> &nbsp;&nbsp; Mudassir Sohail<sup>2</sup></p>
-<p class="affil"><sup>1</sup> Geo AI Developer, AI Geo Navigators, Islamabad, Pakistan. <sup>*</sup>Corresponding author: iliyanhirani72@gmail.com<br>
-<sup>2</sup> GIS Lead (supervisor), AI Geo Navigators, Islamabad, Pakistan. {todo("confirm title and affiliation line")}</p>
+<p class="authors">Authors: </p>
 <div class="status"><b>Draft v0.2, 17 November 2026.</b> Preprint, not peer reviewed. Supersedes draft v0.1: the headline validation figure of v0.1 (CSI 0.659) was withdrawn, see Section [[s:withdrawn]].</div>
 <div class="abstract"><h2>Abstract</h2>{abstract}</div>
 <p class="keywords"><b>Keywords:</b> flood inundation modelling; shallow-water equations; GPU computing; flood damage; nature-based solutions; early warning; Pakistan; Indus basin.</p>

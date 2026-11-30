@@ -3,7 +3,7 @@
 **Short title:** Footprint-based flood loss in Sindh 2022
 **Target journal:** Natural Hazards and Earth System Sciences (alternative: International Journal of Disaster Risk Reduction)
 **Article type:** Research article
-**Authors:** [author names, affiliations, ORCID, corresponding author e-mail — to be supplied]
+**Authors:** 
 **Status:** Draft v1, 30 Nov 2026. All numbers are from `studies/loss_validation/` (scripts and JSON results listed in the Data availability section). Figures: `figures/`; reproduce with `python make_figures.py`.
 
 ---
@@ -220,7 +220,7 @@ Suggested additional figure (not yet made): district map of reported damaged hou
   - LitPop: CC BY 4.0.
 
 ## Author contributions, competing interests, funding
-[to be supplied]
+
 
 ## References
 - Aznar-Siguan, G. and Bresch, D. N.: CLIMADA v1: a global weather and climate risk assessment platform, Geosci. Model Dev., 12, 3085–3097, 2019.
@@ -235,3 +235,31 @@ Suggested additional figure (not yet made): district map of reported damaged hou
 - Sindh PDMA: Flood 2022 in Sindh, district damage summary, 2022.
 
 *(Check every reference against the source before submission; titles and pages above are from memory, not verified.)*
+
+## Appendix A. Per-district results
+
+| District | Buildings | Buildings in water | SAILAB loss (US$ 2010) | CLIMADA nearest | CLIMADA cell mean | PDMA damaged | PDMA fully |
+|---|---|---|---|---|---|---|---|
+| Khairpur | 845,898 | 41,721 | 66,449,879 | 50,710,400 | 54,101,476 | 279,166 | 224,346 |
+| Dadu | 394,002 | 84,771 | 106,582,925 | 46,170,417 | 38,213,180 | 168,009 | 133,295 |
+| Naushahro Feroze | 513,360 | 33,440 | 54,718,228 | 28,357,242 | 36,728,884 | 148,798 | 105,110 |
+| Qambar Shahdadkot | 361,044 | 86,961 | 115,638,788 | 33,926,277 | 32,154,258 | 147,610 | 118,132 |
+| Larkana | 384,458 | 41,504 | 51,751,842 | 46,835,895 | 81,176,131 | 132,618 | 102,163 |
+| Shaheed Benazir Abad | 519,723 | 30,940 | 56,675,146 | 12,724,829 | 21,761,953 | 114,379 | 72,791 |
+| Jacobabad | 244,133 | 35,843 | 37,192,166 | 69,384,601 | 39,147,649 | 113,857 | 89,784 |
+| Badin | 594,029 | 10,414 | 10,053,625 | 2,662,054 | 3,874,964 | 111,249 | 62,124 |
+| Sanghar | 791,097 | 16,497 | 27,437,959 | 74,945,072 | 17,015,554 | 105,907 | 66,464 |
+| Shikarpur | 295,037 | 37,222 | 46,654,872 | 87,012,869 | 48,011,699 | 91,259 | 72,212 |
+| Mirpur Khas | 500,534 | 12,855 | 19,236,265 | 10,109,351 | 8,796,361 | 86,459 | 49,943 |
+| Ghotki | 549,666 | 7,455 | 10,639,127 | 3,151,109 | 7,693,728 | 84,820 | 52,152 |
+| Sukkur | 445,041 | 19,061 | 30,852,371 | 55,123,831 | 53,572,076 | 84,292 | 51,334 |
+| Kashmore | 276,448 | 11,436 | 11,487,266 | 3,902,499 | 10,577,903 | 76,567 | 44,540 |
+| Umer Kot | 453,454 | 3,616 | 5,399,929 | 1,388,885 | 1,545,309 | 68,608 | 31,797 |
+| Jamshoro | 359,392 | 37,745 | 55,160,860 | 20,980,272 | 49,945,321 | 61,750 | 43,290 |
+| Sujawal | 230,678 | 6,339 | 5,751,076 | 2,729,271 | 2,582,643 | 52,699 | 25,531 |
+| Matiari | 231,419 | 7,609 | 13,519,597 | 5,993,974 | 22,975,368 | 46,705 | 26,662 |
+| Tando Allahyar | 269,736 | 2,985 | 8,291,900 | 1,309,061 | 5,061,016 | 30,152 | 20,597 |
+| Tando Muhammad Khan | 204,431 | 970 | 734,677 | 1,610,227 | 1,873,319 | 28,429 | 18,801 |
+| Thatta | 397,992 | 9,711 | 12,531,519 | 623,138 | 2,251,024 | 24,768 | 11,684 |
+| Hyderabad | 466,478 | 7,935 | 21,407,387 | 16,335,921 | 296,223,231 | 20,188 | 9,069 |
+| Tharparkar | 889,361 | 177 | 430,233 | 16,533 | 307,203 | 8,842 | 5,056 |

@@ -2,7 +2,7 @@
 
 **Short title:** Karachi sea-level datum and coastal flood extent
 **Target journal:** Natural Hazards and Earth System Sciences (brief communication) or Ocean Engineering; alternative: Journal of Coastal Research
-**Authors:** [to be supplied]
+**Authors:** 
 **Status:** Draft v1, 30 Nov 2026. All numbers from `results.json` (written by `make_figures.py`) and `global_data/tide/karachi_tide_constants.json`.
 
 ---
@@ -13,7 +13,7 @@ Extreme sea levels estimated from a tide gauge are measured from the gauge's own
 
 We show this for Karachi using 9.9 years of hourly sea level from the Karachi tide gauge (UHSLC h147b; 31 January 2007–15 December 2016; 86,547 hours, 541 missing). On this gauge, MSL lies **1.849 m** above the gauge zero. The published 50-, 100- and 1000-year total water levels for Karachi (3.73, 3.76 and 3.92 m; Khan et al., 2020) are therefore **1.88, 1.91 and 2.07 m above MSL**. The 100-year level of 1.91 m agrees with an independent model estimate, the GTSM-ERA5 100-year level at the nearest station 3.7 km away (1.79 m), to within 0.12 m. The two estimates had appeared to disagree by a factor of two until the datum was corrected.
 
-On a 25 km × 15 km box of the Karachi coast (SRTM, about 30 m, connected bathtub), the uncorrected 100-year level floods **120.2 km²**, the corrected level **63.7 km²** and the GTSM level **59.4 km²**. The datum error alone nearly doubles the mapped flood area.
+On a 25 km × 15 km box of the Karachi coast (SRTM, about 30 m, connected bathtub), where 47.9 km² of the box is sea, the uncorrected 100-year level floods **120.2 km²**, the corrected level **63.7 km²** and the GTSM level **59.4 km²** (sea included). Counting land only, that is 72.3, 15.7 and 11.5 km²: the datum error alone multiplies the flooded land area by 4.6.
 
 We also fitted a 23-constituent harmonic tide model to the same record. On the final two years, withheld from the fit (17,508 hours), it predicts sea level with RMSE **0.118 m** and correlation **0.987**. We use it to place a historical surge shape (Global Tide and Surge Reanalysis, GTSR) at chosen tidal phases. To reach the corrected 100-year level, a surge needs to peak at only **0.31 m** if it coincides with spring high water (tide +1.60 m at that hour). If it peaks at low water (tide −0.87 m), it needs **0.72 m**, and the total still reaches 1.91 m only because the surge carries into the next high tide.
 
@@ -114,7 +114,7 @@ Converted, the gauge-based and model-based 100-year levels differ by 0.124 m (Fi
 | Khan 100 yr converted to MSL | 1.91 m | **63.7 km²** |
 | GTSM 100 yr | 1.79 m | **59.4 km²** |
 
-The full area–level curve, with depth and volume statistics for every level from 0 to 6 m, is in `results.json` (`karachi_box.library`) and Fig. 4. The datum error inflates the mapped 100-year flood area by 89% here. The difference between the two corrected sources (4.3 km², 7%) is small by comparison.
+The full area–level curve, with depth and volume statistics for every level from 0 to 6 m, is in `results.json` (`karachi_box.library`) and Fig. 4. The box includes 47.9 km² of sea (wet at 0 m). Counting land only, the three levels flood 72.3, 15.7 and 11.5 km²: the datum error multiplies the flooded land area by 4.6.
 
 ### 4.3 Tide model accuracy
 Held-out test (Fig. 1): RMSE 0.118 m, correlation 0.987 over 17,508 hours. Over the full record, the fit RMSE is 0.096 m; the 99th percentile of residuals is 0.239 m and the largest residual 0.877 m (surge or meteorological events).
@@ -146,7 +146,7 @@ At Karachi, tidal phase decides whether a modest surge becomes a 100-year event.
 ## 6 Conclusions
 - MSL is 1.849 m above the Karachi gauge zero. Published Karachi extreme levels must be lowered by this amount before use with MSL-referenced DEMs: 100-year 3.76 → 1.91 m.
 - After correction, gauge-based and model-based (GTSM) 100-year levels agree within 0.12 m.
-- Applying the uncorrected level nearly doubles the mapped flood area: 120.2 against 63.7 km² on a Karachi coastal box.
+- Applying the uncorrected level floods 4.6× more land on a Karachi coastal box (72.3 against 15.7 km²).
 - A 23-constituent tide model predicts withheld years with RMSE 0.118 m. At Karachi, tidal phase determines how large a surge must be to reach a given total level: 0.31 m at spring high water against 0.72 m at low water.
 
 ## Figures
@@ -172,3 +172,33 @@ At Karachi, tidal phase decides whether a modest surge becomes a 100-year event.
 - Farr, T. G. et al.: The Shuttle Radar Topography Mission, Rev. Geophys., 45, RG2004, 2007.
 
 *(Verify every reference, especially the full citation of Khan et al. 2020.)*
+
+## Appendix A. Area-level curve, Karachi box
+
+| Level (m above MSL) | Area incl. 47.9 km2 sea (km2) | Max depth (m) | Mean depth (m) | Volume (10^6 m3) |
+|---|---|---|---|---|
+| 0.0 | 47.9 | 0.94 | 0.0 | 0.0 |
+| 0.25 | 48.1 | 1.19 | 0.25 | 12.0 |
+| 0.5 | 48.2 | 1.44 | 0.499 | 24.0 |
+| 0.75 | 48.7 | 1.69 | 0.742 | 36.1 |
+| 1.0 | 49.4 | 1.94 | 0.98 | 48.4 |
+| 1.25 | 51.1 | 2.19 | 1.192 | 61.0 |
+| 1.5 | 53.4 | 2.44 | 1.386 | 74.0 |
+| 1.75 | 58.1 | 2.69 | 1.51 | 87.8 |
+| 2.0 | 66.7 | 2.94 | 1.551 | 103.4 |
+| 2.25 | 73.5 | 3.19 | 1.648 | 121.1 |
+| 2.5 | 82.1 | 3.44 | 1.708 | 140.3 |
+| 2.75 | 89.3 | 3.69 | 1.811 | 161.8 |
+| 3.0 | 96.4 | 3.94 | 1.919 | 185.0 |
+| 3.25 | 104.3 | 4.19 | 2.018 | 210.4 |
+| 3.5 | 113.0 | 4.44 | 2.107 | 238.1 |
+| 3.75 | 120.0 | 4.69 | 2.228 | 267.3 |
+| 4.0 | 126.1 | 4.94 | 2.365 | 298.2 |
+| 4.25 | 131.2 | 5.19 | 2.519 | 330.4 |
+| 4.5 | 135.6 | 5.44 | 2.682 | 363.8 |
+| 4.75 | 139.9 | 5.69 | 2.846 | 398.3 |
+| 5.0 | 145.9 | 5.94 | 2.976 | 434.3 |
+| 5.25 | 150.3 | 6.19 | 3.136 | 471.3 |
+| 5.5 | 154.1 | 6.44 | 3.305 | 509.4 |
+| 5.75 | 157.4 | 6.69 | 3.485 | 548.4 |
+| 6.0 | 160.5 | 6.94 | 3.664 | 588.2 |

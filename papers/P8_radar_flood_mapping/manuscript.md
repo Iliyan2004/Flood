@@ -2,7 +2,7 @@
 
 **Short title:** Radar vs optical flood maps in Pakistan
 **Target journal:** Remote Sensing (MDPI) or IEEE JSTARS; alternative: International Journal of Applied Earth Observation and Geoinformation
-**Authors:** [to be supplied]
+**Authors:** 
 **Status:** Draft v1, 30 Nov 2026.
 - **Experiments run on 30 Nov 2026:** `work/run_cases.py` → `work/cases.json`; `work/clamp_test.py` → `work/clamp_test.json`.
 - **Figures and tables:** `make_figures.py`.

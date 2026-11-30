@@ -2,7 +2,7 @@
 
 **Short title:** A U-Net flood emulator vs HAND for instant screening
 **Target journal:** Environmental Modelling & Software; alternative: Journal of Hydrology, Water Resources Research (technical note)
-**Authors:** [to be supplied]
+**Authors:** 
 **Status:** Draft v1, 30 Nov 2026.
 - **Results:** `surrogate/pilot2_report.json` (233 training and 70 held-out windows). `results.json` and figures are produced by `make_figures.py`.
 - **In progress:** a larger training set (target 500 samples; 388 at writing). Re-run `train_eval2.py` and then `make_figures.py <new report>` to update every number.

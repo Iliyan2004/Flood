@@ -2,7 +2,7 @@
 
 **Short title:** Dependable GPU flood modelling: defects, fixes and a four-model test
 **Target journal:** Geoscientific Model Development (model evaluation paper); alternative: Environmental Modelling & Software
-**Authors:** [to be supplied]
+**Authors:** 
 **Status:** Draft v1, 30 Nov 2026.
 - **Sources:** `model_comparison/results_*.json` (multi-model study, 31 Oct 2026), `paper/data/scaling.json` (scaling benchmark) and controlled solver experiments run on the project machine (recorded in the project log).
 - **Figures and tables:** `figures/` and `table_*.md`, produced by `python make_figures.py`.
@@ -233,3 +233,42 @@ Ten defects, workarounds and hazards were documented in LISFLOOD-FP 8.2 as used 
 - Rehman, U. and Teferle, F. N.: LISFLOOD-FP 8.3, Zenodo 10.5281/zenodo.13121119, 2026.
 
 *(Verify all references before submission.)*
+
+## Appendix A. Per-area contingency scores
+
+| Area | Model | CSI | POD | FAR | F1 | Hits | Misses | False alarms | Correct neg. | Wet/observed ratio | Run time (s) | Max depth (m) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| A_manchar_edge | SAILAB (LISFLOOD-FP ACC) | 0.504 | 0.901 | 0.467 | 0.670 | 81,243 | 8,888 | 71,223 | 24,187 | 1.69 | 71.3 | 4.53 |
+| A_manchar_edge | ANUGA | 0.495 | 0.855 | 0.460 | 0.662 | 77,093 | 13,038 | 65,732 | 29,678 | 1.58 |  | 4.34 |
+| A_manchar_edge | TELEMAC-2D | 0.490 | 0.834 | 0.457 | 0.658 | 75,138 | 14,993 | 63,145 | 32,265 | 1.53 |  | 4.1 |
+| A_manchar_edge | SFINCS | 0.486 | 1.000 | 0.514 | 0.654 | 90,131 | 0 | 95,410 | 0 | 2.06 |  | 4.41 |
+| A_manchar_edge | Flood everything | 0.486 | 1.000 | 0.514 | 0.654 | 90,131 | 0 | 95,410 | 0 | 2.06 |  |  |
+| A_manchar_edge | Lowest terrain (oracle fraction) | 0.392 | 0.564 | 0.439 | 0.563 | 50,853 | 39,278 | 39,743 | 55,667 | 1.00 |  |  |
+| B_north_dadu | SAILAB (LISFLOOD-FP ACC) | 0.528 | 0.876 | 0.429 | 0.691 | 81,539 | 11,536 | 61,247 | 29,857 | 1.53 | 51.1 | 1.94 |
+| B_north_dadu | ANUGA | 0.535 | 0.863 | 0.415 | 0.697 | 80,287 | 12,788 | 57,017 | 34,087 | 1.48 |  | 1.91 |
+| B_north_dadu | TELEMAC-2D | 0.531 | 0.845 | 0.412 | 0.694 | 78,675 | 14,400 | 55,093 | 36,011 | 1.44 |  | 2.71 |
+| B_north_dadu | SFINCS | 0.505 | 1.000 | 0.495 | 0.671 | 93,075 | 0 | 91,104 | 0 | 1.98 |  | 1.96 |
+| B_north_dadu | Flood everything | 0.505 | 1.000 | 0.495 | 0.671 | 93,075 | 0 | 91,104 | 0 | 1.98 |  |  |
+| B_north_dadu | Lowest terrain (oracle fraction) | 0.507 | 0.674 | 0.328 | 0.673 | 62,727 | 30,348 | 30,643 | 60,461 | 1.00 |  |  |
+| C_shikarpur | SAILAB (LISFLOOD-FP ACC) | 0.481 | 0.884 | 0.486 | 0.650 | 83,141 | 10,875 | 78,711 | 11,914 | 1.72 | 52.0 | 2.06 |
+| C_shikarpur | ANUGA | 0.478 | 0.863 | 0.482 | 0.647 | 81,098 | 12,918 | 75,484 | 15,141 | 1.67 |  | 2.09 |
+| C_shikarpur | TELEMAC-2D | 0.469 | 0.834 | 0.482 | 0.639 | 78,385 | 15,631 | 72,946 | 17,679 | 1.61 |  | 1.81 |
+| C_shikarpur | SFINCS | 0.509 | 1.000 | 0.491 | 0.675 | 94,016 | 0 | 90,625 | 0 | 1.96 |  | 2.08 |
+| C_shikarpur | Flood everything | 0.509 | 1.000 | 0.491 | 0.675 | 94,016 | 0 | 90,625 | 0 | 1.96 |  |  |
+| C_shikarpur | Lowest terrain (oracle fraction) | 0.347 | 0.516 | 0.487 | 0.515 | 48,527 | 45,489 | 46,026 | 44,599 | 1.01 |  |  |
+
+## Appendix B. Scaling benchmark runs
+
+| Domain (km) | Cells | Device | Solver s | Total s | Peak RSS MB | Load at start |
+|---|---|---|---|---|---|---|
+| 3 | 11,990 | cpu | 2.8 | 3.6 | 133.0 | 29.6 |
+| 3 | 11,990 | gpu | 2.7 | 3.7 | 155.0 | 30.2 |
+| 6 | 47,306 | cpu | 7.5 | 8.4 | 138.0 | 29.4 |
+| 6 | 47,306 | gpu | 4.6 | 5.4 | 166.0 | 29.8 |
+| 12 | 187,920 | cpu | 28.5 | 29.7 | 176.0 | 28.9 |
+| 12 | 187,920 | gpu | 7.4 | 8.6 | 211.0 | 29.5 |
+| 23 | 690,557 | cpu | 110.6 | 112.2 | 259.0 | 28.5 |
+| 23 | 690,557 | gpu | 16.0 | 17.7 | 351.0 | 27.8 |
+| 35 | 1,596,426 | gpu | 40.6 | 44.0 | 614.0 | 29.1 |
+| 46 | 2,755,584 | gpu | 66.8 | 70.8 | 951.0 | 31.7 |
+| 58 | 4,382,722 | gpu | 98.5 | 103.2 | 1423.0 | 29.0 |
