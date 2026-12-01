@@ -68,10 +68,11 @@ base_feats = json.load(open(f"{FIS}/{b100}/building_submersion.json"))["features
 
 # 3. optimiser placement at the 100-year baseline, one structure type at a time --------------------------------------------------
 for key, o in OPTIONS.items():
-    if o["kind"] != "protect" or key in st["structures"]: continue
+    if o["kind"] != "protect" or key in st["structures"] or key in st.setdefault("failed", {}): continue
     j = post("/protect/optimize", {"run_id": b100, "types": o["types"], "n_structures": 1, "max_evals": OPT_TRIALS})
-    p = poll_job(j["job_id"], every=10, maxwait=7200)
-    if p.get("status") != "done": print("optimiser failed", key, p); continue
+    p = poll_job(j["job_id"], every=10, maxwait=6 * 3600)
+    if p.get("status") != "done":
+        st["failed"][key] = p.get("error") or p.get("status"); save(); print("optimiser found no placement", key, p, flush=True); continue
     res = p["result"]
     st["structures"][key] = {"structures": res["structures"], "trials": res.get("trials_evaluated"), "search_score": res.get("search_score"),
                              "storage_volume_m3": res.get("storage_volume_m3")}
@@ -103,7 +104,8 @@ for key, o in OPTIONS.items():
 ann = (1 - (1 + DISC) ** -T_YEARS) / DISC
 def aal(points): return aal_utils.compute_aal([{"return_period_years": r, "loss_pkr": l} for r, l in points])["aal_pkr"]
 out = {"site": {"lat": CENTER[1], "lon": CENTER[0], "side_km": SIDE_KM}, "rps": RPS, "storms": st["storms"], "optimiser_trials": OPT_TRIALS,
-       "baseline": st["baseline"], "options": {}, "aal": {}, "T": T_YEARS, "delta": DISC, "structures": st["structures"]}
+       "baseline": st["baseline"], "options": {}, "aal": {}, "T": T_YEARS, "delta": DISC, "structures": st["structures"],
+       "searches_without_result": st.get("failed", {})}
 out["aal"]["baseline"] = aal([(r, st["baseline"][str(r)]["loss_pkr"]) for r in RPS])
 for key, o in OPTIONS.items():
     if not all(f"{key}|{r}" in st["scen"] and st["scen"][f"{key}|{r}"]["loss_pkr"] is not None for r in RPS): continue

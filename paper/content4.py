@@ -85,10 +85,27 @@ def case_block(D, raw):
                        head, rows, numcols=tuple(range(1, len(head))), hl=(0,),
                        note="Loss: Huizinga et al. Asia residential maximum damage × current PKR rate, no inflation adjustment; for comparing options, not forecasting cost. AAL uses the three return periods by the trapezoid rule with a constant tail beyond the rarest. Break-even capital is the most that could be spent before the benefit–cost ratio falls below 1; T and δ are illustrative."))
     out.append("""<p>[[t:mit]] and [[f:mitfig]] give the results. Optimiser-placed structures were found with a budget of """ + str(raw.get("optimiser_trials", "12")) + """ full-solver trials each, so the placements are good, not optimal.</p>""")
-    out.append(D.fig("mitfig", "fig_case.png", raw.get("fig_caption", "Baseline peak depth and the change caused by the best option at the 100-year storm."), "100%"))
-    out.append(f"""<p>{raw['discussion']}</p>""")
+    out.append(D.fig("mitfig", "fig_case.png", raw.get("fig_caption", "Left: estimated building loss for each option at each return period. Right: change in annual average loss against the baseline (positive = less loss)."), "100%"))
+    out.append(f"""<p>{raw.get('discussion') or case_discussion(raw)}</p>""")
     return "\n".join(out)
 
 
+def case_discussion(raw):
+    aal = raw["aal"]; b = aal["baseline"]; opts = raw["options"]
+    ranked = sorted(opts, key=lambda k: aal[k])
+    parts = [f"{opts[k]['label']} changes AAL by {(aal[k] - b) / 1e6:+,.1f} Rs M/yr ({(aal[k] - b) / b * 100:+.1f} %)" for k in ranked]
+    worse = [opts[k]["label"] for k in opts if aal[k] > b]
+    txt = ("All effects are small: " + "; ".join(parts) + ". Flooded-area reductions stay near or below 1 % at every return period, "
+           "because on this steep urban box the water is driven by rain falling on the buildings themselves, not by flow that a single structure can intercept.")
+    if worse:
+        txt += f" {', '.join(worse)} increases the expected loss: its displaced water (up to {max(max(v.get('displacement_pct', 0) for v in opts[k]['by_rp'].values()) for k in opts):.2f} % of the area newly wet) reaches more valuable buildings than the area it keeps dry, so its break-even capital is zero."
+    sw = raw.get("searches_without_result") or {}
+    if sw:
+        txt += " The optimiser found no valid placement for " + " or ".join(sw) + " within its budget of 12 full-solver trials; these options are not ranked rather than reported as zero benefit."
+    return txt
+
+
 def case_abstract(raw):
-    return raw.get("abstract", "")
+    if raw.get("abstract"): return raw["abstract"]
+    aal = raw["aal"]; best = min(raw["options"], key=lambda k: aal[k])
+    return f"In a Nullah Lai case study the best option ({raw['options'][best]['label'].lower()}) reduced annual average loss by only {(aal['baseline'] - aal[best]) / aal['baseline'] * 100:.1f} %."

@@ -1,0 +1,322 @@
+{
+ "site": {
+  "lat": 33.607,
+  "lon": 73.062,
+  "side_km": 3.2
+ },
+ "rps": [
+  10,
+  50,
+  100
+ ],
+ "storms": {
+  "10": {
+   "depth24": 86.4,
+   "peak_mm_hr": 7.2,
+   "duration_hr": 24,
+   "ensemble_min": 74.3,
+   "ensemble_max": 95.5
+  },
+  "50": {
+   "depth24": 114.2,
+   "peak_mm_hr": 9.516666666666667,
+   "duration_hr": 24,
+   "ensemble_min": 95.1,
+   "ensemble_max": 127.9
+  },
+  "100": {
+   "depth24": 130.2,
+   "peak_mm_hr": 10.85,
+   "duration_hr": 24,
+   "ensemble_min": 103.9,
+   "ensemble_max": 141.6
+  }
+ },
+ "optimiser_trials": 12,
+ "baseline": {
+  "10": {
+   "run_id": "84037c95fe10fb17",
+   "loss_pkr": 6072153312.08,
+   "flooded_buildings": 1086,
+   "buildings_total": 6000,
+   "flooded_area_km2": 1.717875,
+   "max_depth_m": 0.9519177510494552,
+   "solver": "acc",
+   "infra": {
+    "roads": {
+     "in_domain": 2334,
+     "flooded": 483
+    },
+    "critical": {
+     "in_domain": 228,
+     "flooded": 60
+    },
+    "power": {
+     "in_domain": 0,
+     "flooded": 0
+    },
+    "railway": {
+     "in_domain": 4,
+     "flooded": 0
+    },
+    "strategic": {
+     "in_domain": 1,
+     "flooded": 0
+    },
+    "trees": {
+     "in_domain": 0,
+     "flooded": 0
+    }
+   },
+   "road_detail": {
+    "major": {
+     "in_domain": 217,
+     "flooded": 42,
+     "length_km": 64.49,
+     "flooded_km": 14.82
+    },
+    "local": {
+     "in_domain": 2117,
+     "flooded": 441,
+     "length_km": 214.14,
+     "flooded_km": 46.72
+    },
+    "bridges": {
+     "in_domain": 0,
+     "flooded": 0
+    },
+    "total_length_km": 278.63,
+    "flooded_length_km": 61.54
+   }
+  },
+  "50": {
+   "run_id": "23c77b9456197d03",
+   "loss_pkr": 7945034506.75,
+   "flooded_buildings": 1194,
+   "buildings_total": 6000,
+   "flooded_area_km2": 2.011275,
+   "max_depth_m": 0.9547199816972312,
+   "solver": "acc",
+   "infra": {
+    "roads": {
+     "in_domain": 2334,
+     "flooded": 515
+    },
+    "critical": {
+     "in_domain": 228,
+     "flooded": 63
+    },
+    "power": {
+     "in_domain": 0,
+     "flooded": 0
+    },
+    "railway": {
+     "in_domain": 4,
+     "flooded": 0
+    },
+    "strategic": {
+     "in_domain": 1,
+     "flooded": 0
+    },
+    "trees": {
+     "in_domain": 0,
+     "flooded": 0
+    }
+   },
+   "road_detail": {
+    "major": {
+     "in_domain": 217,
+     "flooded": 43,
+     "length_km": 64.49,
+     "flooded_km": 15.01
+    },
+    "local": {
+     "in_domain": 2117,
+     "flooded": 472,
+     "length_km": 214.14,
+     "flooded_km": 49.55
+    },
+    "bridges": {
+     "in_domain": 0,
+     "flooded": 0
+    },
+    "total_length_km": 278.63,
+    "flooded_length_km": 64.56
+   }
+  },
+  "100": {
+   "run_id": "757d0e35aca917f5",
+   "loss_pkr": 8928379058.7,
+   "flooded_buildings": 1243,
+   "buildings_total": 6000,
+   "flooded_area_km2": 2.150775,
+   "max_depth_m": 1.050556269851165,
+   "solver": "acc",
+   "infra": {
+    "roads": {
+     "in_domain": 2334,
+     "flooded": 537
+    },
+    "critical": {
+     "in_domain": 228,
+     "flooded": 65
+    },
+    "power": {
+     "in_domain": 0,
+     "flooded": 0
+    },
+    "railway": {
+     "in_domain": 4,
+     "flooded": 0
+    },
+    "strategic": {
+     "in_domain": 1,
+     "flooded": 0
+    },
+    "trees": {
+     "in_domain": 0,
+     "flooded": 0
+    }
+   },
+   "road_detail": {
+    "major": {
+     "in_domain": 217,
+     "flooded": 46,
+     "length_km": 64.49,
+     "flooded_km": 15.66
+    },
+    "local": {
+     "in_domain": 2117,
+     "flooded": 491,
+     "length_km": 214.14,
+     "flooded_km": 52.36
+    },
+    "bridges": {
+     "in_domain": 0,
+     "flooded": 0
+    },
+    "total_length_km": 278.63,
+    "flooded_length_km": 68.02
+   }
+  }
+ },
+ "options": {
+  "embankment": {
+   "label": "Embankment (optimiser-placed)",
+   "by_rp": {
+    "10": {
+     "loss_pkr": 6000958610.0,
+     "flooded_buildings": 1081,
+     "reduction_pct": 0.99,
+     "displacement_pct": 0.1638,
+     "job_id": "b8c827b078ca4b19b8371202fbbbad40"
+    },
+    "50": {
+     "loss_pkr": 7873711120.46,
+     "flooded_buildings": 1192,
+     "reduction_pct": 0.96,
+     "displacement_pct": 0.1769,
+     "job_id": "f400e5bc74e844d9959f176feb733728"
+    },
+    "100": {
+     "loss_pkr": 8854478190.94,
+     "flooded_buildings": 1241,
+     "reduction_pct": 1.02,
+     "displacement_pct": 0.1966,
+     "job_id": "3eb3a1e105194dab934d2122688385d3"
+    }
+   },
+   "breakeven_pkr": 369567753.03153294
+  },
+  "grass": {
+   "label": "Grassland restoration (active)",
+   "by_rp": {
+    "10": {
+     "loss_pkr": 6044356096.4,
+     "flooded_buildings": 1087,
+     "reduction_pct": 0.45,
+     "displacement_pct": 0.0641,
+     "job_id": "39ae0a9f4f7e4e2aa04757a70bece883"
+    },
+    "50": {
+     "loss_pkr": 7912166890.0,
+     "flooded_buildings": 1191,
+     "reduction_pct": 0.68,
+     "displacement_pct": 0.0661,
+     "job_id": "17f6946ba2f140b5a31dff078a2db07b"
+    },
+    "100": {
+     "loss_pkr": 8890174743.84,
+     "flooded_buildings": 1239,
+     "reduction_pct": 0.84,
+     "displacement_pct": 0.0541,
+     "job_id": "2ffd861676e44d9fbb6ba02bce5e3101"
+    }
+   },
+   "breakeven_pkr": 147745609.2323948
+  },
+  "forest": {
+   "label": "Reforestation (active)",
+   "by_rp": {
+    "10": {
+     "loss_pkr": 6189022761.58,
+     "flooded_buildings": 1093,
+     "reduction_pct": 1.07,
+     "displacement_pct": 0.4404,
+     "job_id": "ddd666bc1a5b48acb6bf968720aa26a1"
+    },
+    "50": {
+     "loss_pkr": 8041511687.62,
+     "flooded_buildings": 1193,
+     "reduction_pct": 0.98,
+     "displacement_pct": 0.5886,
+     "job_id": "ed84ba23364e4947a1fe4eeea8a41159"
+    },
+    "100": {
+     "loss_pkr": 9036948695.36,
+     "flooded_buildings": 1251,
+     "reduction_pct": 0.74,
+     "displacement_pct": 0.6326,
+     "job_id": "57184200300f485da1ae02143960f797"
+    }
+   },
+   "breakeven_pkr": 0.0
+  }
+ },
+ "aal": {
+  "baseline": 3466807361.6,
+  "embankment": 3427603892.18,
+  "grass": 3451134618.44,
+  "forest": 3530043409.55
+ },
+ "T": 30,
+ "delta": 0.1,
+ "structures": {
+  "embankment": {
+   "structures": [
+    {
+     "half_width_m": 6.438,
+     "height_m": 2.294,
+     "line": [
+      [
+       73.07169933540229,
+       33.59071666621163
+      ],
+      [
+       73.06800692842421,
+       33.63187505755511
+      ]
+     ],
+     "type": "dam"
+    }
+   ],
+   "trials": 13,
+   "search_score": -0.732,
+   "storage_volume_m3": null
+  }
+ },
+ "searches_without_result": {
+  "drain": "no valid candidate found in the search budget (12 trials)",
+  "basin": "no valid candidate found in the search budget"
+ }
+}
