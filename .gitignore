@@ -53,3 +53,7 @@ __pycache__/
 ops_state.json
 forecast_ledger.jsonl
 run_qa.json
+
+# Papers (manuscripts) -- kept local, not published
+paper/
+papers/
