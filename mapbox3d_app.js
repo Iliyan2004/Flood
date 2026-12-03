@@ -511,9 +511,7 @@ function updateBuildingColors(seg, mixFrac) {
     const f = feats[k], dp = f.properties.depths;
     let d = 0; if (dp) { d = lerpArr(dp, Math.min(seg, dp.length - 1), mixFrac); if (d < 0) d = 0; }
     const col = d > 0.03 ? riskColorFromFraction(Math.max(0.05, huizingaDamageFraction(d))) : BUILDING_DRY;
-    const wd = d > 0.03 ? Math.round(Math.min(d, f.properties.height_m || 6) * 20) / 20 : 0;
-    const key = col + '|' + wd;
-    if (bColorCache[k] !== key) { bColorCache[k] = key; map.setFeatureState({source: 'buildings', id: f.id}, {color: col, wd: wd}); }
+    if (bColorCache[k] !== col) { bColorCache[k] = col; map.setFeatureState({source: 'buildings', id: f.id}, {color: col}); }
   }
 }
 function updateRoadColors(seg, mixFrac) {

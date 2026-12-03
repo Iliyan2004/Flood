@@ -6592,3 +6592,4 @@ x2 like building heights): a dark water-soaked block below, a light 0.5 m waterl
 moving with the flood. Light shafts were invisible because the sun is almost always above the top edge or behind the
 camera in a tilted view and the old code drew nothing then; the source is now clamped just off-screen and fans in.
 Note: the time slider uses the event day (or today), so late afternoon can already be night in winter.
+Later: "Wet buildings" removed again at the user's request (layers, `wd` feature-state, pill).

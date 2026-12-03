@@ -2,16 +2,14 @@
 // Uses globals from mapbox3d_app.js (map, ui, DATA, W, glWater, BUILDING_DRY, resetView, $).
 (function () {
   const fx = {tod: 13, sunPlay: false, tour: false, atmo: true, stars: true, rays: false, weather: 'model',
-              ao: true, bloom: true, outline: false, refl: false};
+              ao: true, outline: false, refl: false};
   const lat = DATA.center[1] * Math.PI / 180;
   const doy = (() => { const d = (W && W.startTimeIso) ? new Date(W.startTimeIso) : new Date();
     return Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5); })();
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
   const mixC = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
   const hex = (c) => '#' + c.map(v => Math.round(clamp(v, 0, 1) * 255).toString(16).padStart(2, '0')).join('');
-  const WD = ['coalesce', ['feature-state', 'wd'], 0];
-  const WET = ['>', WD, 0];
-  const H = ['*', ['get', 'height_m'], 2];          // same 2x height the building layer uses
+  const WET = ['!=', ['coalesce', ['feature-state', 'color'], BUILDING_DRY], BUILDING_DRY];
 
   // Sun position for the area's latitude and the event's day of year; slider = local solar time.
   function sunPos(tod) {
@@ -33,7 +31,7 @@
 
   let lastKey = '';
   function applyLook(force) {
-    const L = look(), key = [fx.tod.toFixed(2), fx.atmo, fx.stars, fx.ao, fx.bloom, fx.outline, fx.refl, ui.styleKey, ui.buildingsOn].join('|');
+    const L = look(), key = [fx.tod.toFixed(2), fx.atmo, fx.stars, fx.ao, fx.outline, fx.refl, ui.styleKey, ui.buildingsOn].join('|');
     $('todOut').textContent = String(Math.floor(fx.tod)).padStart(2, '0') + ':' + String(Math.floor((fx.tod % 1) * 60)).padStart(2, '0');
     $('fxSummary').textContent = (L.night > 0.5 ? 'Night' : L.golden > 0.5 ? 'Golden hour' : L.day > 0.5 ? 'Day' : 'Twilight') + ' · ' + $('todOut').textContent;
     if (!force && key === lastKey) return L; lastKey = key;
@@ -61,25 +59,10 @@
     if (map.getLayer('buildings-layer')) {
       map.setPaintProperty('buildings-layer', 'fill-extrusion-ambient-occlusion-intensity', fx.ao ? 0.85 : 0);
       map.setPaintProperty('buildings-layer', 'fill-extrusion-ambient-occlusion-radius', fx.ao ? 9 : 0);
-      // Wet look: the part of each building below the current water level is a separate dark, water-soaked block,
-      // and the dry part starts at the waterline, so the walls show a waterline that rises and falls with the flood.
-      map.setPaintProperty('buildings-layer', 'fill-extrusion-base', fx.bloom ? ['case', WET, ['min', ['+', ['*', WD, 2], 0.5], H], 0] : 0);
-      if (!map.getLayer('buildings-wet')) {
-        map.addLayer({id: 'buildings-wet', type: 'fill-extrusion', source: 'buildings', paint: {
-          'fill-extrusion-color': ['interpolate', ['linear'], WD, 0, '#2b5576', 1, '#1d4262', 3, '#0f2a44'],
-          'fill-extrusion-height': ['min', ['*', WD, 2], H], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.97,
-          'fill-extrusion-vertical-gradient': true}}, 'buildings-layer');
-        map.addLayer({id: 'buildings-wetline', type: 'fill-extrusion', source: 'buildings', paint: {
-          'fill-extrusion-color': '#d4f0ff', 'fill-extrusion-opacity': 0.97,
-          'fill-extrusion-base': ['min', ['*', WD, 2], H], 'fill-extrusion-height': ['case', WET, ['min', ['+', ['*', WD, 2], 0.5], H], 0]}}, 'buildings-layer');
-        map.addLayer({id: 'buildings-glow', type: 'line', source: 'buildings', paint: {'line-color': ['coalesce', ['feature-state', 'color'], BUILDING_DRY],
-          'line-width': 26, 'line-blur': 20, 'line-opacity': ['case', WET, 0.8, 0]}}, 'buildings-wet');
+      if (!map.getLayer('buildings-outline')) {
         map.addLayer({id: 'buildings-outline', type: 'line', source: 'buildings', paint: {'line-color': ['case', WET, ['coalesce', ['feature-state', 'color'], '#fff'], '#ffffff'],
           'line-width': ['case', WET, 2.2, 1], 'line-opacity': 0.9}});
       }
-      map.setLayoutProperty('buildings-wet', 'visibility', fx.bloom && ui.buildingsOn ? 'visible' : 'none');
-      map.setLayoutProperty('buildings-glow', 'visibility', fx.bloom && ui.buildingsOn ? 'visible' : 'none');
-      map.setLayoutProperty('buildings-wetline', 'visibility', fx.bloom && ui.buildingsOn ? 'visible' : 'none');
       map.setLayoutProperty('buildings-outline', 'visibility', fx.outline && ui.buildingsOn ? 'visible' : 'none');
     }
     if (glWater && glWater.setLook) {
@@ -177,7 +160,7 @@
 
   const pill = (id, key, after) => $(id).addEventListener('click', (e) => { fx[key] = !fx[key]; e.currentTarget.classList.toggle('on', fx[key]); lastKey = ''; if (after) after(); });
   pill('fxAtmo', 'atmo'); pill('fxStars', 'stars'); pill('fxRays', 'rays');
-  pill('fxAO', 'ao'); pill('fxBloom', 'bloom'); pill('fxOutline', 'outline'); pill('fxRefl', 'refl');
+  pill('fxAO', 'ao'); pill('fxOutline', 'outline'); pill('fxRefl', 'refl');
   pill('fxSunPlay', 'sunPlay', () => { $('fxSunPlay').innerHTML = fx.sunPlay ? '&#10074;&#10074; Pause sun' : '&#9654; Play sun'; });
   pill('fxTour', 'tour', () => { if (fx.tour) { tourIdx = 0; tourNext(); } else { $('fxTour').textContent = 'Fly between cities'; map.stop(); resetView(); } });
   $('todSlider').addEventListener('input', (e) => { fx.tod = parseFloat(e.target.value); });
@@ -186,7 +169,7 @@
     ui.rainOn = fx.weather === 'model'; const rb = $('rainBtn'); if (rb) rb.classList.toggle('on', ui.rainOn);
   });
   if (!W) $('fxRefl').style.display = 'none';
-  if (!DATA.buildings.features.length) ['fxAO', 'fxBloom', 'fxOutline'].forEach(id => $(id).style.display = 'none');
+  if (!DATA.buildings.features.length) ['fxAO', 'fxOutline'].forEach(id => $(id).style.display = 'none');
 
   window.FX = {
     frame, composite: () => composite(null),
