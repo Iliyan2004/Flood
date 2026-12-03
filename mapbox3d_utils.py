@@ -176,7 +176,8 @@ def build_mapbox_flood_scene(out_path, title, bbox, aoi_geom, mapbox_token,
             "<link href=\"https://api.mapbox.com/mapbox-gl-js/v3.6.0/mapbox-gl.css\" rel=\"stylesheet\">\n"
             "<style>\n" + _asset("mapbox3d_style.css") + "\n</style>\n" + body + "\n"
             "<script src=\"https://api.mapbox.com/mapbox-gl-js/v3.6.0/mapbox-gl.js\"></script>\n<script>\n"
-            + _asset("mapbox3d_app.js").replace("__PAYLOAD__", payload_json) + "\n</script>\n")
+            + _asset("mapbox3d_app.js").replace("__PAYLOAD__", payload_json) + "\n</script>\n"
+            "<script>\n" + _asset("mapbox3d_effects.js") + "\n</script>\n")
     with open(out_path, "w") as f:
         f.write(html)
 

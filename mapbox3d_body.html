@@ -1,5 +1,8 @@
 <div id="map"></div>
 <canvas id="rainCanvas"></canvas>
+<canvas id="fxCanvas"></canvas>
+<div id="dofTop" class="dof"></div><div id="dofBot" class="dof"></div>
+<div id="uwOverlay"></div>
 <button id="fsBtn" title="Full screen">&#9974;</button>
 <div id="panel" class="glass">
   <div class="ph">
@@ -43,6 +46,37 @@
         <div class="row" data-water>Cutoff<input type="range" id="cutSlider" min="1" max="30" step="1" value="5"><output id="cutOut"></output></div>
         <div class="row" data-water>Opacity<input type="range" id="opSlider" min="30" max="100" step="5" value="92"><output id="opOut"></output></div>
         <div class="row" data-water>Particles<input type="range" id="partSlider" min="200" max="4000" step="100" value="1800"><output id="partOut"></output></div>
+      </div>
+    </details>
+    <details class="fine" id="fxBox">
+      <summary><span>Look &amp; effects</span><span id="fxSummary" style="color:var(--ink-2);font-weight:500"></span></summary>
+      <div class="in">
+        <div class="row">Time<input type="range" id="todSlider" min="0" max="24" step="0.05" value="13"><output id="todOut"></output></div>
+        <div class="pills" style="margin:2px 0 6px">
+          <button class="pill" id="fxSunPlay">&#9654; Play sun</button>
+          <button class="pill" id="fxTour">Fly between cities</button>
+        </div>
+        <div class="fxsub">Sky</div>
+        <div class="pills">
+          <button class="pill on" id="fxAtmo">Atmosphere</button>
+          <button class="pill on" id="fxStars">Stars &amp; moon</button>
+          <button class="pill" id="fxClouds">Clouds</button>
+          <button class="pill" id="fxRays">Light shafts</button>
+        </div>
+        <div class="row">Weather<select id="fxWeather"><option value="model" selected>Model rainfall</option><option value="rain">Heavy rain</option><option value="snow">Snow</option><option value="off">Off</option></select></div>
+        <div class="fxsub">Buildings &amp; water</div>
+        <div class="pills">
+          <button class="pill on" id="fxAO">Ambient occlusion</button>
+          <button class="pill" id="fxNeon">Neon lighting</button>
+          <button class="pill" id="fxBloom">Glow wet buildings</button>
+          <button class="pill" id="fxOutline">Outlines</button>
+          <button class="pill" id="fxRefl">Water reflection</button>
+        </div>
+        <div class="fxsub">Camera</div>
+        <div class="row">Film look<select id="fxLut"><option value="none">None</option><option value="warm">Warm film</option><option value="teal">Teal &amp; orange</option><option value="bleach">Bleach bypass</option><option value="noir">Cold noir</option><option value="vivid">Vivid</option></select></div>
+        <div class="pills"><button class="pill" id="fxDof">Depth of field</button><button class="pill" id="fxUnder">Underwater view</button></div>
+        <div class="row" id="focusRow" style="display:none">Focus<input type="range" id="focusSlider" min="15" max="90" step="1" value="58"><output id="focusOut"></output></div>
+        <div class="fxnote">Effects change the picture only, never the flood results. They are drawn with Mapbox lights and screen overlays, so they are approximations (outlines and glow sit at ground level, reflections show the sky colour, not the buildings).</div>
       </div>
     </details>
     <details class="fine" id="aboutBox" style="__ABOUT_STYLE__">

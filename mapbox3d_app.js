@@ -116,7 +116,8 @@ void main(){ vUv = vec2(aPos.x*0.5+0.5, 0.5-aPos.y*0.5); gl_Position = vec4(aPos
 precision highp float;
 in vec2 vUv; out vec4 o;
 uniform sampler2D uDA, uDB, uVA, uVB;
-uniform float uMix, uTime, uMaxD, uDry, uVmax, uMode;
+uniform float uMix, uTime, uMaxD, uDry, uVmax, uMode, uLight, uRefl;
+uniform vec3 uSun, uSky;
 uniform vec2 uGrid;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
 float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -149,14 +150,17 @@ void main(){
   float hy = field(q + vec2(0.,e), dir);
   float amp = 0.45 + 1.4 * clamp(spd / 1.5, 0., 1.);
   vec3 n = normalize(vec3(-(hx-h)/e*amp, -(hy-h)/e*amp, 1.0));
-  vec3 L = normalize(vec3(-0.45, -0.35, 0.82));
+  vec3 L = normalize(uSun);
   float diff = max(dot(n, L), 0.);
   float spec = pow(max(dot(reflect(-L, n), vec3(0.,0.,1.)), 0.), 70.);
   float absorb = 1. - exp(-d / 1.0);
   vec3 shallow = vec3(0.45, 0.74, 1.0), deep = vec3(0.04, 0.10, 0.55);
   vec3 col = mix(shallow, deep, absorb);
   col *= 0.78 + 0.34 * diff;
-  col += spec * vec3(1.0, 0.97, 0.9) * 0.9;
+  col *= uLight;
+  float fres = clamp(0.06 + 3.2 * (1. - n.z) + 0.25 * uRefl, 0., 1.);
+  col = mix(col, uSky, fres * uRefl);
+  col += spec * vec3(1.0, 0.97, 0.9) * (0.9 + 1.6 * uRefl) * smoothstep(-0.05, 0.15, L.z);
   float shore = 1. - smoothstep(uDry*1.5, uDry*7., d);
   float foamN = fbm(q*2.6 - dir*uTime*0.9 + uTime*0.15);
   float foam = clamp(shore*smoothstep(0.4,0.75,foamN), 0., 1.);
@@ -190,6 +194,7 @@ void main(){
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   const tex = [makeTex(0, gl.RED, gl.R8), makeTex(1, gl.RED, gl.R8), makeTex(2, gl.RG, gl.RG8), makeTex(3, gl.RG, gl.RG8)];
   gl.uniform1i(U('uDA'), 0); gl.uniform1i(U('uDB'), 1); gl.uniform1i(U('uVA'), 2); gl.uniform1i(U('uVB'), 3);
+  gl.uniform3f(U('uSun'), -0.45, -0.35, 0.82); gl.uniform3f(U('uSky'), 0.62, 0.74, 0.86); gl.uniform1f(U('uLight'), 1); gl.uniform1f(U('uRefl'), 0);
   gl.uniform1f(U('uMaxD'), maxD); gl.uniform1f(U('uVmax'), VREF); gl.uniform2f(U('uGrid'), nc, nr);
   const dBytes = new Uint8Array(cellCount), vBytes = new Uint8Array(cellCount * 2);
   let modeMax = false;
@@ -210,6 +215,7 @@ void main(){
   gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0);
   return {
     canvas: cv,
+    setLook(sun, sky, light, refl) { gl.useProgram(prog); gl.uniform3f(U('uSun'), sun[0], sun[1], sun[2]); gl.uniform3f(U('uSky'), sky[0], sky[1], sky[2]); gl.uniform1f(U('uLight'), light); gl.uniform1f(U('uRefl'), refl); },
     setMode(m) { modeMax = (m === 'max'); segA = segB = -1; gl.uniform1f(U('uMode'), m === 'speed' ? 2 : 0); },
     draw(seg, mixFrac) {
       const segNext = Math.min(seg + 1, nFrames - 1);
@@ -383,6 +389,7 @@ function addSceneSources() {
       paint: {'line-color': ['coalesce', ['feature-state', 'color'], ROAD_DRY], 'line-width': 3, 'line-opacity': 0.95}});
   }
   applyLabels(); applyWaterPaint(); applyFlowVisibility();
+  if (window.FX) FX.onSceneAdded();
   bColorCache.fill(''); rColorCache.fill('');
 }
 const bColorCache = new Array(DATA.buildings.features.length).fill('');
@@ -490,7 +497,7 @@ $('exportToggle').addEventListener('click', (e) => { e.stopPropagation(); $('exp
 document.addEventListener('click', () => $('exportMenu').classList.remove('open'));
 $('exportBtn').addEventListener('click', () => {
   resetView();
-  setTimeout(() => { const a = document.createElement('a'); a.href = map.getCanvas().toDataURL('image/png'); a.download = 'flood_3d.png'; a.click(); }, 400);
+  setTimeout(() => { const a = document.createElement('a'); a.href = window.FX ? FX.composite().toDataURL('image/png') : map.getCanvas().toDataURL('image/png'); a.download = 'flood_3d.png'; a.click(); }, 400);
 });
 
 // ---- animation state ----
@@ -655,7 +662,7 @@ exportVideoBtn.addEventListener('click', () => {
   exportVideoBtn.disabled = true; const origLabel = exportVideoBtn.textContent; exportVideoBtn.textContent = 'Recording...';
   resetView(); dragging = false; playing = true; elapsedSeconds = 0; lastNow = null;
   setTimeout(() => {
-    const stream = map.getCanvas().captureStream(30), chunks = []; let recorder;
+    const stream = (window.FX ? FX.startRecordingCanvas() : map.getCanvas()).captureStream(30), chunks = []; let recorder;
     try { recorder = new MediaRecorder(stream, {mimeType: 'video/webm'}); }
     catch (e) { exportVideoBtn.textContent = origLabel; exportVideoBtn.disabled = false; alert('Video recording is not supported in this browser: ' + e.message); return; }
     recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
@@ -669,7 +676,7 @@ exportVideoBtn.addEventListener('click', () => {
       } catch (e) { alert('Video export failed: ' + e.message); }
       finally { exportVideoBtn.textContent = origLabel; exportVideoBtn.disabled = false; }
     };
-    recorder.start(); setTimeout(() => recorder.stop(), LOOP_SECONDS * 1000 + 300);
+    recorder.start(); setTimeout(() => { recorder.stop(); if (window.FX) FX.stopRecordingCanvas(); }, LOOP_SECONDS * 1000 + 300);
   }, 300);
 });
 
@@ -700,8 +707,10 @@ function tickBody(now) {
     if (ui.rainOn && simMin < Math.max(durationMin, W.rainTimesHr ? W.rainTimesHr[W.rainTimesHr.length - 1] * 60 : 0)) drawRain(currentRainRateMmHr(simMin));
     else rainCtx.clearRect(0, 0, rainCanvas.width, rainCanvas.height);
   } else if (W && pin) updateProbe(0, 0, 0, 0);
+  if (window.FX) FX.frame(now, dt);
 }
 map.on('load', () => {
   addSceneSources(); resetView();
   if (W) { if (glWater) glWater.setMode('depth'); requestAnimationFrame(tick); }
+  else if (window.FX) { const fxLoop = (n) => { requestAnimationFrame(fxLoop); try { FX.frame(n, 1 / 60); } catch (e) {} }; requestAnimationFrame(fxLoop); }
 });
