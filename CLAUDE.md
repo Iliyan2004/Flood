@@ -6585,3 +6585,10 @@ Export PNG and video now composite overlays + filters (`FX.composite`). Approxim
 screen-space post-processing, so there is no true SSR/SSAO pass/volumetric fog; glow/outlines sit at ground level; reflections
 show the sky colour. `fill-extrusion-emissive-strength` rejects feature-state expressions (constant only). Checked in headless
 Chromium on run 8960275cfb338766 (day, dusk, night+snow, underwater+DOF); existing 3D pages need "Rebuild 3D view" to get it.
+
+Follow-up (same day): removed depth of field, film looks, clouds, neon lighting and underwater view at the user's request.
+"Wet buildings" (on by default) now splits each flooded building at the current water level (feature-state `wd`, metres,
+x2 like building heights): a dark water-soaked block below, a light 0.5 m waterline band, the dry building above, all
+moving with the flood. Light shafts were invisible because the sun is almost always above the top edge or behind the
+camera in a tilted view and the old code drew nothing then; the source is now clamped just off-screen and fans in.
+Note: the time slider uses the event day (or today), so late afternoon can already be night in winter.
